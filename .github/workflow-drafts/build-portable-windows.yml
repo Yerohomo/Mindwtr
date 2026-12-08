@@ -1,0 +1,178 @@
+# TO ENABLE: move this file to .github/workflows/build-portable-windows.yml
+# (the tool that opened this PR may not write to .github/workflows).
+
+name: Build portable (Windows)
+
+# Builds the Windows portable version of this fork.
+# - Runs on every push to main and on pull requests to main.
+# - Can be started by hand: Actions -> "Build portable (Windows)" -> Run workflow.
+#   Tick "publish_release" to also attach the ZIP to a GitHub release (pre-release).
+# The result is the artifact "mindwtr_<version>-fork.<run>_<sha>_windows_x64_portable"
+# (Summary page of the run): unpack it anywhere and run mindwtr.exe.
+# Keep portable.txt next to the exe; data lives in profile\.
+# No signing or store secrets are needed.
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Also publish the ZIP as a GitHub pre-release"
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths-ignore:
+      - "**/*.md"
+      - "docs/**"
+      - "wiki/**"
+      - "apps/ios-native/**"
+      - "apps/android-native/**"
+      - "apps/mobile/**"
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: build-portable-windows-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  portable:
+    name: Windows portable
+    runs-on: windows-2025-vs2026
+    timeout-minutes: 90
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@631a55b12751854ce901bb631d5902ceb48146f7
+
+      - name: Cache Rust artifacts
+        uses: Swatinem/rust-cache@c19371144df3bb44fab255c43d04cbc2ab54d1c4
+        with:
+          workspaces: apps/desktop/src-tauri
+
+      - name: Setup Node.js
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444
+        with:
+          node-version: 22
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6
+        with:
+          bun-version-file: ".bun-version"
+
+      - name: Install dependencies
+        shell: pwsh
+        run: |
+          node scripts/ci/prepare-windows-bun-install.js
+          $cacheDir = Join-Path $env:RUNNER_TEMP 'bun-install-cache-1'
+          New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+          bun install --frozen-lockfile --cache-dir "$cacheDir" --backend copyfile --network-concurrency 8
+          if ($LASTEXITCODE -ne 0) {
+            Write-Host "bun install failed, retrying from clean project and cache directories..."
+            if (Test-Path node_modules) {
+              Remove-Item node_modules -Recurse -Force
+            }
+            $cacheDir = Join-Path $env:RUNNER_TEMP 'bun-install-cache-2'
+            if (Test-Path $cacheDir) {
+              Remove-Item $cacheDir -Recurse -Force
+            }
+            New-Item -ItemType Directory -Force -Path $cacheDir | Out-Null
+            bun install --frozen-lockfile --cache-dir "$cacheDir" --backend copyfile --network-concurrency 1 --concurrent-scripts 1
+            if ($LASTEXITCODE -ne 0) {
+              exit $LASTEXITCODE
+            }
+          }
+
+      # Informational: a failing test is reported but does not block the build.
+      # TypeScript errors still stop the build (tsc runs inside "tauri build").
+      - name: Run habits tests
+        continue-on-error: true
+        shell: pwsh
+        run: |
+          cd apps/desktop
+          bun run test src/features/habits
+
+      - name: Resolve build name
+        id: meta
+        shell: pwsh
+        run: |
+          $version = (Get-Content -Raw apps/desktop/package.json | ConvertFrom-Json).version
+          $sha = "${{ github.sha }}".Substring(0, 7)
+          $name = "mindwtr_${version}-fork.${{ github.run_number }}_${sha}_windows_x64_portable"
+          "version=$version" >> $env:GITHUB_OUTPUT
+          "name=$name" >> $env:GITHUB_OUTPUT
+          "tag=portable-v$version-fork.${{ github.run_number }}" >> $env:GITHUB_OUTPUT
+
+      - name: Build Tauri app
+        timeout-minutes: 60
+        shell: pwsh
+        run: |
+          if (Test-Path apps/desktop/src-tauri/target) {
+            Get-ChildItem -Path apps/desktop/src-tauri/target -Recurse -Directory -Filter 'whisper-rs-sys-*' |
+              Where-Object { $_.Parent.Name -eq 'build' } |
+              Remove-Item -Recurse -Force
+          }
+          cd apps/desktop
+          bunx tauri build --no-bundle
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GGML_NATIVE: "OFF"
+          GGML_AVX2: "OFF"
+          GGML_FMA: "OFF"
+          GGML_F16C: "OFF"
+          GGML_BMI2: "OFF"
+
+      - name: Create portable folder and ZIP
+        shell: pwsh
+        run: |
+          $buildDir = "apps/desktop/src-tauri/target/release"
+          $portableDir = "portable-staging"
+          $zipPath = "${{ steps.meta.outputs.name }}.zip"
+
+          Remove-Item -Recurse -Force $portableDir -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force -Path "$portableDir\profile\config" | Out-Null
+          New-Item -ItemType Directory -Force -Path "$portableDir\profile\data" | Out-Null
+
+          Copy-Item "$buildDir/mindwtr.exe" -Destination "$portableDir\mindwtr.exe"
+          if (Test-Path "$buildDir/WebView2Loader.dll") {
+            Copy-Item "$buildDir/WebView2Loader.dll" -Destination "$portableDir"
+          }
+
+          Set-Content -Path "$portableDir\portable.txt" -NoNewline -Value "Mindwtr portable mode marker. Keep this file next to mindwtr.exe."
+          @(
+            "Mindwtr Portable for Windows (fork build ${{ steps.meta.outputs.name }})",
+            "",
+            "- Extract to a writable folder and run mindwtr.exe.",
+            "- Keep portable.txt next to mindwtr.exe.",
+            "- Data lives beside the exe: tasks, habits (habits.json) and backups under profile\data, settings under profile\config.",
+            "- To update: replace mindwtr.exe (and WebView2Loader.dll) and keep the profile folder.",
+            "- Windows WebView2 is required."
+          ) | Set-Content -Path "$portableDir\README-portable.txt"
+
+          Compress-Archive -Path "$portableDir\*" -DestinationPath $zipPath -Force
+
+      - name: Upload portable build
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f
+        with:
+          name: ${{ steps.meta.outputs.name }}
+          path: portable-staging/*
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Publish pre-release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "${{ steps.meta.outputs.tag }}" "${{ steps.meta.outputs.name }}.zip" `
+            --repo "${{ github.repository }}" `
+            --target "${{ github.sha }}" `
+            --prerelease `
+            --title "Mindwtr portable ${{ steps.meta.outputs.version }} (fork build ${{ github.run_number }})" `
+            --notes "Windows portable build from ${{ github.sha }}. Unpack and run mindwtr.exe; keep the profile folder when updating."
