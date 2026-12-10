@@ -113,7 +113,8 @@ portable ZIP for Windows.
 - A manual run can also publish the ZIP as a GitHub pre-release.
 - Three Linux jobs run next to the Windows build and do not block it: **Desktop
   TypeScript** (`tsc --noEmit`), **Fork tests** (habits, calendar and i18n tests) and
-  **Comment policy** (`scripts/ci/check_comments.py`).
+  **Comment policy** (`scripts/ci/check_comments.py`). When the fork tests fail on a pull
+  request, the end of the test output is posted as a comment on that pull request.
 
 ## Data and compatibility
 
