@@ -2,13 +2,10 @@ import { useMemo, useState } from 'react';
 import {
     AlertCircle,
     Archive,
-    ArrowDown,
-    ArrowUp,
     ChevronDown,
     ChevronLeft,
     ChevronRight,
     History,
-    Pause,
     Pencil,
     Plus,
     RotateCcw,
@@ -16,9 +13,9 @@ import {
     X,
 } from 'lucide-react';
 import { ConfirmModal } from '../../components/ConfirmModal';
-import { Dialog } from '../../components/ui/Dialog';
+import { AreaColorPicker } from '../../components/views/projects/AreaColorPicker';
 import { cn } from '../../lib/utils';
-import { addDaysIso, isoWeekday, monthDates, shiftMonth } from './habits-dates';
+import { isoWeekday, monthDates, shiftMonth } from './habits-dates';
 import {
     BACKLOG_DAYS,
     findSlot,
@@ -27,32 +24,37 @@ import {
     getMonthRows,
     getSlotTitle,
     isHabitActive,
-    isPauseActiveOn,
     sortHabits,
     type MonthCellKind,
 } from './habits-logic';
-import { type Habit, type HabitVersion } from './habits-model';
+import { DEFAULT_BUILDING_FRAME_COLOR, type Habit, type HabitVersion } from './habits-model';
 import { habitsActions, useEnsureHabitsLoaded, useHabitsStore, useHabitsToday } from './habits-store';
 import { useHabitsText, type HabitsTranslator } from './habits-i18n';
 import { HabitEditorDialog } from './HabitEditorDialog';
-import { HabitColorDot, HabitSlotDetails, HabitStatusButtons } from './HabitSlotControls';
+import {
+    buildingFrameClass,
+    buildingFrameStyle,
+    HabitColorDot,
+    HabitSlotDetails,
+    HabitStatusButtons,
+    useBuildingFrameColor,
+} from './HabitSlotControls';
+import { SortableItem, SortableList } from './HabitSortable';
 
 const cardClass = 'rounded-xl border border-border bg-card p-4';
 const smallButtonClass = 'inline-flex items-center gap-1.5 rounded-md border border-border bg-muted/50 px-2.5 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 const iconButtonClass = 'inline-flex h-7 w-7 shrink-0 items-center justify-center rounded text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:opacity-30 disabled:hover:bg-transparent';
-const inputClass = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
 
 const CELL_CLASSES: Record<MonthCellKind, string> = {
     done: 'bg-success',
     missed: 'bg-destructive',
     no_chance: 'bg-muted-foreground/50',
     unmarked: 'border border-dashed border-muted-foreground/60',
-    paused: 'bg-muted-foreground/15',
     future: 'border border-border',
     none: 'bg-muted/40',
 };
 
-const LEGEND: MonthCellKind[] = ['done', 'missed', 'no_chance', 'unmarked', 'paused', 'none'];
+const LEGEND: MonthCellKind[] = ['done', 'missed', 'no_chance', 'unmarked', 'none'];
 
 type Selection = { habitId: string; sessionId: string; date: string };
 
@@ -88,6 +90,7 @@ function MonthGrid({
 }) {
     const { tx, weekdayShort, formatDate } = useHabitsText();
     const data = useHabitsStore((state) => state.data);
+    const frameColor = useBuildingFrameColor();
     const rows = useMemo(() => getMonthRows(data, year, month, today), [data, year, month, today]);
     const dates = monthDates(year, month);
 
@@ -119,7 +122,11 @@ function MonthGrid({
                 })}
                 {rows.map((row) => (
                     <div key={row.key} className="contents" role="row">
-                        <div className="flex min-w-0 items-center gap-1.5 pr-2 text-sm" title={row.title}>
+                        <div
+                            className={cn('mr-2 flex min-w-0 items-center gap-1.5 px-1 text-sm', buildingFrameClass)}
+                            style={buildingFrameStyle(row.habit.building, frameColor)}
+                            title={row.title}
+                        >
                             <HabitColorDot color={row.habit.color} />
                             <span className={cn('truncate', !isHabitActive(row.habit, today) && 'text-muted-foreground')}>{row.title}</span>
                         </div>
@@ -205,6 +212,7 @@ function SelectionDetails({ selection, today, onClose }: { selection: Selection;
 function BacklogCard({ today }: { today: string }) {
     const { tx, formatShortDay } = useHabitsText();
     const data = useHabitsStore((state) => state.data);
+    const frameColor = useBuildingFrameColor();
     const backlog = useMemo(() => getBacklogSlots(data, today), [data, today]);
     if (backlog.length === 0) return null;
     return (
@@ -214,9 +222,13 @@ function BacklogCard({ today }: { today: string }) {
                 <h3 className="font-semibold">{tx('backlog.title', { count: backlog.length })}</h3>
                 <span className="text-xs text-muted-foreground">{tx('backlog.hint', { days: BACKLOG_DAYS })}</span>
             </div>
-            <ul className="divide-y divide-border/40">
+            <ul>
                 {backlog.map((slot) => (
-                    <li key={slot.key} className="flex items-center gap-2 py-1.5 text-sm">
+                    <li
+                        key={slot.key}
+                        className={cn('my-0.5 flex items-center gap-2 px-1.5 py-1 text-sm', buildingFrameClass)}
+                        style={buildingFrameStyle(slot.habit.building, frameColor)}
+                    >
                         <HabitColorDot color={slot.habit.color} />
                         <span className="w-24 shrink-0 text-xs text-muted-foreground">{formatShortDay(slot.date)}</span>
                         <span className="min-w-0 flex-1 truncate">{getSlotTitle(slot.habit, slot.session, slot.version)}</span>
@@ -231,15 +243,13 @@ function BacklogCard({ today }: { today: string }) {
 function HabitListItem({
     habit,
     today,
-    isFirst,
-    isLast,
+    frameColor,
     onEdit,
     onConfirm,
 }: {
     habit: Habit;
     today: string;
-    isFirst: boolean;
-    isLast: boolean;
+    frameColor: string;
     onEdit: (habit: Habit) => void;
     onConfirm: (pending: PendingConfirm) => void;
 }) {
@@ -248,169 +258,77 @@ function HabitListItem({
     const current = getEffectiveVersion(habit, today) ?? habit.versions[habit.versions.length - 1];
     const versions = [...habit.versions].reverse();
     return (
-        <li className="py-2">
-            <div className="flex items-center gap-2">
-                <HabitColorDot color={habit.color} />
-                <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{habit.name}</p>
-                    {current && (
-                        <p className="text-xs text-muted-foreground">
-                            {tx('habit.since', { date: formatDate(current.validFrom) })}
-                            {current.sessions.length > 1 && ` · ${tx('habit.sessions', { count: current.sessions.length })}`}
-                        </p>
-                    )}
-                </div>
-                <button type="button" className={iconButtonClass} disabled={isFirst} aria-label={tx('habit.moveUp')} title={tx('habit.moveUp')} onClick={() => habitsActions.move(habit.id, -1, today)}>
-                    <ArrowUp className="h-4 w-4" />
-                </button>
-                <button type="button" className={iconButtonClass} disabled={isLast} aria-label={tx('habit.moveDown')} title={tx('habit.moveDown')} onClick={() => habitsActions.move(habit.id, 1, today)}>
-                    <ArrowDown className="h-4 w-4" />
-                </button>
-                <button type="button" className={iconButtonClass} aria-expanded={showHistory} aria-label={tx('habit.history')} title={tx('habit.history')} onClick={() => setShowHistory((value) => !value)}>
-                    <History className="h-4 w-4" />
-                </button>
-                <button type="button" className={iconButtonClass} aria-label={tx('habit.edit')} title={tx('habit.edit')} onClick={() => onEdit(habit)}>
-                    <Pencil className="h-4 w-4" />
-                </button>
-                <button type="button" className={iconButtonClass} aria-label={tx('habit.archive')} title={tx('habit.archive')} onClick={() => onConfirm({ kind: 'archive', habit })}>
-                    <Archive className="h-4 w-4" />
-                </button>
-            </div>
-            {showHistory && (
-                <ol className="ml-5 mt-2 space-y-2 border-l border-border pl-3">
-                    {versions.map((version) => (
-                        <li key={version.id} className="text-sm">
-                            <div className="flex items-center gap-2">
-                                <span className={cn('font-medium', version.id === current?.id && 'text-primary')}>
-                                    {formatDate(version.validFrom)}
-                                </span>
-                                {habit.versions.length > 1 && (
-                                    <button
-                                        type="button"
-                                        className={cn(iconButtonClass, 'h-6 w-6')}
-                                        aria-label={tx('habit.deleteVersion')}
-                                        title={tx('habit.deleteVersion')}
-                                        onClick={() => onConfirm({ kind: 'deleteVersion', habit, version })}
+        <SortableItem
+            as="li"
+            id={habit.id}
+            dragLabel={tx('drag.handle')}
+            className={cn('my-1 bg-card px-1.5 py-1.5', buildingFrameClass)}
+            style={buildingFrameStyle(habit.building, frameColor)}
+        >
+            {(handle) => (
+                <>
+                    <div className="flex items-center gap-2">
+                        {handle}
+                        <HabitColorDot color={habit.color} />
+                        <div className="min-w-0 flex-1">
+                            <p className="flex items-center gap-2 font-medium">
+                                <span className="truncate">{habit.name}</span>
+                                {habit.building && (
+                                    <span
+                                        className="shrink-0 rounded-full border px-1.5 text-[11px] font-normal"
+                                        style={{ borderColor: frameColor, color: frameColor }}
                                     >
-                                        <Trash2 className="h-3.5 w-3.5" />
-                                    </button>
+                                        {tx('habit.building')}
+                                    </span>
                                 )}
-                            </div>
-                            <ul className="text-xs text-muted-foreground">
-                                {describeVersion(version, weekdayShort, tx).map((line, index) => <li key={index}>{line}</li>)}
-                            </ul>
-                        </li>
-                    ))}
-                </ol>
+                            </p>
+                            {current && (
+                                <p className="text-xs text-muted-foreground">
+                                    {tx('habit.since', { date: formatDate(current.validFrom) })}
+                                    {current.sessions.length > 1 && ` · ${tx('habit.sessions', { count: current.sessions.length })}`}
+                                </p>
+                            )}
+                        </div>
+                        <button type="button" className={iconButtonClass} aria-expanded={showHistory} aria-label={tx('habit.history')} title={tx('habit.history')} onClick={() => setShowHistory((value) => !value)}>
+                            <History className="h-4 w-4" />
+                        </button>
+                        <button type="button" className={iconButtonClass} aria-label={tx('habit.edit')} title={tx('habit.edit')} onClick={() => onEdit(habit)}>
+                            <Pencil className="h-4 w-4" />
+                        </button>
+                        <button type="button" className={iconButtonClass} aria-label={tx('habit.archive')} title={tx('habit.archive')} onClick={() => onConfirm({ kind: 'archive', habit })}>
+                            <Archive className="h-4 w-4" />
+                        </button>
+                    </div>
+                    {showHistory && (
+                        <ol className="ml-9 mt-2 space-y-2 border-l border-border pl-3">
+                            {versions.map((version) => (
+                                <li key={version.id} className="text-sm">
+                                    <div className="flex items-center gap-2">
+                                        <span className={cn('font-medium', version.id === current?.id && 'text-primary')}>
+                                            {formatDate(version.validFrom)}
+                                        </span>
+                                        {habit.versions.length > 1 && (
+                                            <button
+                                                type="button"
+                                                className={cn(iconButtonClass, 'h-6 w-6')}
+                                                aria-label={tx('habit.deleteVersion')}
+                                                title={tx('habit.deleteVersion')}
+                                                onClick={() => onConfirm({ kind: 'deleteVersion', habit, version })}
+                                            >
+                                                <Trash2 className="h-3.5 w-3.5" />
+                                            </button>
+                                        )}
+                                    </div>
+                                    <ul className="text-xs text-muted-foreground">
+                                        {describeVersion(version, weekdayShort, tx).map((line, index) => <li key={index}>{line}</li>)}
+                                    </ul>
+                                </li>
+                            ))}
+                        </ol>
+                    )}
+                </>
             )}
-        </li>
-    );
-}
-
-function PauseDialog({ habits, today, onClose }: { habits: Habit[]; today: string; onClose: () => void }) {
-    const { tx } = useHabitsText();
-    const [habitId, setHabitId] = useState('');
-    const [from, setFrom] = useState(today);
-    const [to, setTo] = useState('');
-    const [note, setNote] = useState('');
-    const titleId = 'habit-pause-title';
-    const invalid = !from || (to !== '' && to < from);
-
-    const handleSave = () => {
-        if (invalid) return;
-        if (habitsActions.addPause({ habitId: habitId || undefined, from, to: to || undefined, note })) onClose();
-    };
-
-    return (
-        <Dialog onClose={onClose} labelledBy={titleId}>
-            <div className="space-y-3 px-4 py-4">
-                <h2 id={titleId} className="text-lg font-semibold">{tx('pause.title')}</h2>
-                <p className="text-xs text-muted-foreground">{tx('pause.hint')}</p>
-                <label className="block space-y-1">
-                    <span className="text-sm">{tx('pause.habit')}</span>
-                    <select className={inputClass} value={habitId} onChange={(event) => setHabitId(event.target.value)}>
-                        <option value="">{tx('pause.allHabits')}</option>
-                        {habits.map((habit) => <option key={habit.id} value={habit.id}>{habit.name}</option>)}
-                    </select>
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                    <label className="block space-y-1">
-                        <span className="text-sm">{tx('pause.from')}</span>
-                        <input type="date" className={inputClass} value={from} onChange={(event) => setFrom(event.target.value)} />
-                    </label>
-                    <label className="block space-y-1">
-                        <span className="text-sm">{tx('pause.to')}</span>
-                        <input type="date" className={inputClass} value={to} min={from} onChange={(event) => setTo(event.target.value)} />
-                    </label>
-                </div>
-                <label className="block space-y-1">
-                    <span className="text-sm">{tx('pause.note')}</span>
-                    <input className={inputClass} value={note} placeholder={tx('pause.notePlaceholder')} onChange={(event) => setNote(event.target.value)} />
-                </label>
-            </div>
-            <div className="flex justify-end gap-2 border-t border-border px-4 py-3">
-                <button type="button" onClick={onClose} className="rounded-md border border-border px-3 py-1.5 text-sm hover:bg-muted">
-                    {tx('pause.cancel')}
-                </button>
-                <button
-                    type="button"
-                    onClick={handleSave}
-                    disabled={invalid}
-                    className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground hover:opacity-90 disabled:opacity-50"
-                >
-                    {tx('pause.save')}
-                </button>
-            </div>
-        </Dialog>
-    );
-}
-
-function PausesCard({ today, onAdd }: { today: string; onAdd: () => void }) {
-    const { tx, formatDate } = useHabitsText();
-    const data = useHabitsStore((state) => state.data);
-    const pauses = [...data.pauses].sort((a, b) => b.from.localeCompare(a.from));
-    const habitName = (habitId?: string) => (
-        habitId ? data.habits.find((habit) => habit.id === habitId)?.name ?? '—' : tx('pause.allHabits')
-    );
-    return (
-        <section className={cardClass}>
-            <div className="mb-2 flex items-center gap-2">
-                <Pause className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
-                <h3 className="font-semibold">{tx('view.pauses')}</h3>
-                <button type="button" className={cn(smallButtonClass, 'ml-auto py-1 text-xs')} onClick={onAdd}>
-                    <Plus className="h-3.5 w-3.5" />
-                    {tx('view.addPause')}
-                </button>
-            </div>
-            {pauses.length === 0 ? (
-                <p className="text-sm text-muted-foreground">{tx('view.noPauses')}</p>
-            ) : (
-                <ul className="divide-y divide-border/40">
-                    {pauses.map((pause) => {
-                        const ongoing = isPauseActiveOn(pause, today) && (pause.to === undefined || pause.to > today);
-                        return (
-                            <li key={pause.id} className="flex flex-wrap items-center gap-2 py-1.5 text-sm">
-                                <span className={cn('font-medium', ongoing && 'text-primary')}>{habitName(pause.habitId)}</span>
-                                <span className="text-muted-foreground">
-                                    {formatDate(pause.from)} – {pause.to ? formatDate(pause.to) : tx('pause.openEnded')}
-                                </span>
-                                {pause.note && <span className="text-muted-foreground">· {pause.note}</span>}
-                                <span className="ml-auto flex gap-1">
-                                    {ongoing && (
-                                        <button type="button" className={cn(smallButtonClass, 'py-0.5 text-xs')} onClick={() => habitsActions.endPause(pause.id, addDaysIso(today, -1))}>
-                                            {tx('pause.end')}
-                                        </button>
-                                    )}
-                                    <button type="button" className={iconButtonClass} aria-label={tx('pause.remove')} title={tx('pause.remove')} onClick={() => habitsActions.removePause(pause.id)}>
-                                        <Trash2 className="h-4 w-4" />
-                                    </button>
-                                </span>
-                            </li>
-                        );
-                    })}
-                </ul>
-            )}
-        </section>
+        </SortableItem>
     );
 }
 
@@ -423,14 +341,13 @@ export function HabitsView() {
     const loadError = useHabitsStore((state) => state.loadError);
     const loadWarning = useHabitsStore((state) => state.loadWarning);
     const saveError = useHabitsStore((state) => state.saveError);
-    const location = useHabitsStore((state) => state.location);
+    const frameColor = useBuildingFrameColor();
     const retryLoad = useHabitsStore((state) => state.retryLoad);
     const dismissLoadWarning = useHabitsStore((state) => state.dismissLoadWarning);
 
     const [month, setMonth] = useState(() => ({ year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) }));
     const [selection, setSelection] = useState<Selection | null>(null);
     const [editing, setEditing] = useState<{ habit?: Habit } | null>(null);
-    const [pauseOpen, setPauseOpen] = useState(false);
     const [showArchived, setShowArchived] = useState(false);
     const [pendingConfirm, setPendingConfirm] = useState<PendingConfirm | null>(null);
 
@@ -462,10 +379,6 @@ export function HabitsView() {
         <div className="space-y-4 pb-10" data-habits-view>
             <header className="flex flex-wrap items-center gap-2">
                 <h2 className="mr-auto text-2xl font-bold">{tx('view.title')}</h2>
-                <button type="button" className={smallButtonClass} onClick={() => setPauseOpen(true)} disabled={!ready || active.length === 0}>
-                    <Pause className="h-4 w-4" />
-                    {tx('view.addPause')}
-                </button>
                 <button
                     type="button"
                     onClick={() => setEditing({})}
@@ -535,20 +448,38 @@ export function HabitsView() {
 
             {ready && active.length > 0 && (
                 <section className={cardClass}>
-                    <h3 className="mb-1 font-semibold">{tx('view.habits')}</h3>
-                    <ul className="divide-y divide-border/40">
-                        {active.map((habit, index) => (
-                            <HabitListItem
-                                key={habit.id}
-                                habit={habit}
-                                today={today}
-                                isFirst={index === 0}
-                                isLast={index === active.length - 1}
-                                onEdit={(target) => setEditing({ habit: target })}
-                                onConfirm={setPendingConfirm}
-                            />
-                        ))}
-                    </ul>
+                    <div className="mb-1 flex flex-wrap items-center gap-2">
+                        <h3 className="mr-auto font-semibold">{tx('view.habits')}</h3>
+                        <span className="text-xs text-muted-foreground">{tx('view.buildingFrame')}</span>
+                        <AreaColorPicker
+                            value={frameColor}
+                            onChange={(color) => habitsActions.setBuildingFrameColor(color ?? DEFAULT_BUILDING_FRAME_COLOR)}
+                            title={tx('view.buildingFrame')}
+                            align="right"
+                            noneLabel={tx('editor.colorDefault')}
+                            customLabel={tx('editor.customColor')}
+                            applyLabel={tx('editor.colorApply')}
+                            cancelLabel={tx('editor.cancel')}
+                        />
+                    </div>
+                    <SortableList
+                        items={active}
+                        getId={(habit) => habit.id}
+                        onReorder={(next) => habitsActions.reorder(next.map((habit) => habit.id))}
+                    >
+                        <ul>
+                            {active.map((habit) => (
+                                <HabitListItem
+                                    key={habit.id}
+                                    habit={habit}
+                                    today={today}
+                                    frameColor={frameColor}
+                                    onEdit={(target) => setEditing({ habit: target })}
+                                    onConfirm={setPendingConfirm}
+                                />
+                            ))}
+                        </ul>
+                    </SortableList>
                 </section>
             )}
 
@@ -578,16 +509,9 @@ export function HabitsView() {
                 </section>
             )}
 
-            {ready && data.habits.length > 0 && <PausesCard today={today} onAdd={() => setPauseOpen(true)} />}
-
-            {location && location !== 'memory' && location !== 'localStorage' && (
-                <p className="break-all text-xs text-muted-foreground">{tx('view.fileLocation', { path: location })}</p>
-            )}
-
             {editing && (
                 <HabitEditorDialog habit={editing.habit} today={today} onClose={() => setEditing(null)} />
             )}
-            {pauseOpen && <PauseDialog habits={active} today={today} onClose={() => setPauseOpen(false)} />}
             <ConfirmModal
                 isOpen={Boolean(pendingConfirm)}
                 title={confirmTexts?.title ?? ''}
