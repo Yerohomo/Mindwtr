@@ -45,6 +45,7 @@ import { GroupedTaskSectionHeader } from '../list/GroupedTaskSections';
 import { FOCUS_AXES } from '../list/next-grouping';
 import { ViewControls } from '../list/ViewControls';
 import { useCalendarPlannerText, type CalendarPlannerTranslator } from './calendar-planner-i18n';
+import { CalendarPlannerResizeHandle } from './calendar-planner-resize';
 import {
     getCalendarPlannerQuickDays,
     type CalendarPlannerQuickDay,
@@ -72,6 +73,9 @@ type CalendarPlanningPanelProps = {
     isCollapsed: boolean;
     onCollapsedChange: (collapsed: boolean) => void;
     onUnplanTask: (task: Task) => void;
+    width?: number;
+    onWidthChange?: (value: number) => void;
+    onWidthReset?: () => void;
 };
 
 const PLANNER_SCOPES: CalendarPlannerScope[] = ['unplanned', 'all'];
@@ -245,6 +249,9 @@ export function CalendarPlanningPanel({
     isCollapsed,
     onCollapsedChange,
     onUnplanTask,
+    width,
+    onWidthChange,
+    onWidthReset,
 }: CalendarPlanningPanelProps) {
     const {
         locale,
@@ -296,6 +303,9 @@ export function CalendarPlanningPanel({
             tx={tx}
             updateTask={updateTask}
             weekStartsOn={weekStartsOn}
+            width={width}
+            onWidthChange={onWidthChange}
+            onWidthReset={onWidthReset}
         />
     );
 }
@@ -315,6 +325,9 @@ type ExpandedPlanningPanelProps = {
     tx: CalendarPlannerTranslator;
     updateTask: CalendarPlanningPanelController['updateTask'];
     weekStartsOn: number;
+    width?: number;
+    onWidthChange?: (value: number) => void;
+    onWidthReset?: () => void;
 };
 
 function ExpandedPlanningPanel({
@@ -332,6 +345,9 @@ function ExpandedPlanningPanel({
     tx,
     updateTask,
     weekStartsOn,
+    width,
+    onWidthChange,
+    onWidthReset,
 }: ExpandedPlanningPanelProps) {
     const planner = useCalendarPlanner({ t });
     const {
@@ -449,6 +465,14 @@ function ExpandedPlanningPanel({
                 'xl:sticky xl:top-4 xl:max-h-[calc(100vh-7rem)] xl:self-start',
             )}
         >
+            {width !== undefined && onWidthChange && onWidthReset && (
+                <CalendarPlannerResizeHandle
+                    width={width}
+                    label={tx('panel:resize')}
+                    onWidthChange={onWidthChange}
+                    onReset={onWidthReset}
+                />
+            )}
             {isDropTarget && (
                 <div className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-card/90 p-4 text-center text-sm font-medium text-primary">
                     {tx('panel:dropToUnplan')}

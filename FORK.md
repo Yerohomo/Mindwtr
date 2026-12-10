@@ -81,16 +81,22 @@ day or at an hour, the same way tasks are browsed in Focus.
 
 **Planning**
 - Drag a task onto an hour (Day and Week views) to set its start time.
-- Drag a task onto a day (month cell, the all-day row of Day and Week, or the Schedule list)
-  to plan it for that day without a time. Hold **Alt** while dropping to set the due date
-  instead, as the old panel did.
+- Drag a task onto a day (month cell or the Schedule list) to plan it for that day. A task
+  without a time stays without one; a task that already has a time keeps it. Hold **Alt**
+  while dropping to set the due date instead, as the old panel did.
 - Each task has quick buttons: **Today**, **Tomorrow** and the first day of next week.
   A toast offers Undo.
 - With a day selected in the calendar, **Schedule** picks the first free hour on that day,
   as before.
 - A task that already has a start date can be removed from the calendar with the
   calendar-x button, or by dragging it from the calendar back onto the panel.
+- Drag a task onto the **All day** row of Day and Week to make it an all-day task on that day.
+  This also works for timed blocks already in the calendar: their time is removed.
+  The row is highlighted while a task is dragged over it.
 - On wide windows the panel stays in view while the calendar scrolls.
+- The panel width can be changed by dragging its left edge (or with the arrow keys when the
+  edge has focus). Double-click or Home resets it. The width is remembered, and the panel
+  never takes more than 60% of the space.
 
 **Languages**
 - The new panel texts have English and Polish versions and follow the app language.
@@ -121,7 +127,8 @@ portable ZIP for Windows.
 - The calendar panel only writes fields tasks already have: `startTime` (a date such as
   `2026-12-11`, or a date and time), `dueDate` (Alt + drop), and clears `startTime` and
   `relativeStartOffset` when a task is removed from the calendar. Its view settings are
-  kept in the app's local view cache under `mindwtr:view:calendarPlanner:v1`.
+  kept in the app's local view cache under `mindwtr:view:calendarPlanner:v1`, and its width
+  under `mindwtr.calendar.planningPanelWidth`.
 - Habits are not synced between devices.
 
 ## Upstream files changed
@@ -129,14 +136,14 @@ portable ZIP for Windows.
 - `apps/desktop/src/components/Layout.tsx`: sidebar entry, Habits view routing, Focus view width.
 - `apps/desktop/src/components/views/agenda/AgendaHeader.tsx`: passes the "Focus only" state to the habits panel.
 - `apps/desktop/src/components/views/CalendarView.tsx`: planning drops on days, Alt for due dates,
-  removing tasks dropped on the panel, panel width.
+  all-day drops, removing tasks dropped on the panel, resizable panel width.
 - `apps/desktop/src/components/views/calendar/CalendarPlanningPanel.tsx`: rewritten panel.
-- `apps/desktop/src/components/views/calendar/useDesktopCalendarController.ts`: `planTaskForDay`,
-  `weekStartsOn`; the old 8-task candidate list was removed.
+- `apps/desktop/src/components/views/calendar/useDesktopCalendarController.ts`: `planTaskForDay`
+  (with an all-day option), `weekStartsOn`; the old 8-task candidate list was removed.
 - `apps/desktop/src/lib/calendar-task-drag.ts`: `planning` drag kind and a marker for
   scheduled calendar items.
 - `apps/desktop/src/test/i18n-missing-keys.test.ts`: two keys of the old panel left the
   known-missing list.
 
 New code lives in `apps/desktop/src/features/habits/` and, for the calendar panel, in
-`apps/desktop/src/components/views/calendar/` (`calendar-planner-*.ts`, `use-calendar-planner.ts`).
+`apps/desktop/src/components/views/calendar/` (`calendar-planner-*.ts(x)`, `use-calendar-planner.ts`).
