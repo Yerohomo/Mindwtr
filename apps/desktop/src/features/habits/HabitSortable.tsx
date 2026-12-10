@@ -19,8 +19,6 @@ import { GripVertical } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { moveItem } from './habits-logic';
 
-// Vertical drag-and-drop list with grip handles, the same pattern as the
-// checklist and Focus rows elsewhere in the app.
 export function SortableList<T>({
     items,
     getId,

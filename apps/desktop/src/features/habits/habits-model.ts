@@ -1,8 +1,5 @@
 import { isIsoDate, isValidTime } from './habits-dates';
 
-// Habits live in their own file (habits.json) next to mindwtr.db, so the task
-// database and its sync format are never touched. Bump the schema version only
-// together with a migration in normalizeHabitsData.
 export const HABITS_SCHEMA_VERSION = 1;
 
 export const HABIT_STATUSES = ['done', 'missed', 'no_chance'] as const;
@@ -28,7 +25,6 @@ export const isHexColor = (value: unknown): value is string => typeof value === 
 
 const isPresetColor = (value: unknown): value is HabitColor => typeof value === 'string' && value in HABIT_COLORS;
 
-// A habit color is either a preset key (e.g. "blue") or a custom "#rrggbb" value.
 export function resolveHabitColor(color: string | undefined): string {
     if (isPresetColor(color)) return HABIT_COLORS[color];
     if (isHexColor(color)) return color;
@@ -40,15 +36,12 @@ export interface HabitItem {
     title: string;
 }
 
-// A variant decides what a session looks like on given weekdays (1 = Monday ... 7 = Sunday).
 export interface HabitVariant {
     id: string;
     days: number[];
     items: HabitItem[];
 }
 
-// A session is the unit that gets a status each day, e.g. "Morning" and "Evening".
-// Its id stays the same across versions so history stays continuous.
 export interface HabitSession {
     id: string;
     label: string;
@@ -56,8 +49,6 @@ export interface HabitSession {
     variants: HabitVariant[];
 }
 
-// Versions are never edited in place by normal use: a change creates a new version
-// that applies from `validFrom`. Earlier days keep showing the version valid then.
 export interface HabitVersion {
     id: string;
     validFrom: string;
@@ -68,14 +59,11 @@ export interface HabitVersion {
 export interface Habit {
     id: string;
     name: string;
-    // Preset key or custom "#rrggbb".
     color: string;
     order: number;
     createdAt: string;
     updatedAt: string;
-    // The habit is no longer scheduled from this local date on.
     archivedOn?: string;
-    // Marks a habit that is still being built; shown with a frame.
     building?: boolean;
     versions: HabitVersion[];
 }
@@ -97,8 +85,6 @@ export interface HabitsSettings {
     buildingFrameColor?: string;
 }
 
-// Files written by the first version may also hold a "pauses" list. Pauses were
-// removed; the list is kept untouched in the file (like any unknown field) and ignored.
 export interface HabitsData {
     schemaVersion: number;
     habits: Habit[];
@@ -250,8 +236,6 @@ function normalizeSettings(raw: unknown): HabitsSettings | undefined {
     return settings;
 }
 
-// Tolerant reader: drops malformed records instead of failing, and keeps unknown
-// fields so data written by a newer version of the fork is not stripped.
 export function normalizeHabitsData(raw: unknown, now: string = new Date().toISOString()): HabitsData {
     if (!isRecord(raw)) return createEmptyHabitsData();
     const habits = asArray(raw.habits)

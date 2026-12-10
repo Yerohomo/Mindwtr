@@ -2,8 +2,6 @@ import { useEffect } from 'react';
 import { create } from 'zustand';
 import { getWorkspaceCache } from '../../lib/workspace-cache';
 
-// Collapsed state of the habits panel in Focus. "Focus only" collapses it and
-// remembers the previous state in `restoreTo`; leaving "Focus only" restores it.
 const STORAGE_KEY = 'mindwtr:habits:panel:v1';
 
 type PanelState = {
@@ -31,7 +29,6 @@ function writePanelState(state: PanelState): void {
     try {
         getWorkspaceCache()?.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {
-        // Storage may be unavailable; the state then lasts for this session only.
     }
 }
 
@@ -87,7 +84,6 @@ export function useHabitsPanelCollapsed(): [boolean, () => void] {
     return [collapsed, toggle];
 }
 
-// Called by the Focus view header with its "Focus only" state.
 export function useReportFocusOnlyToHabits(focusOnly: boolean): void {
     const applyFocusOnly = useHabitsPanelStore((state) => state.applyFocusOnly);
     useEffect(() => {

@@ -28,8 +28,6 @@ const serialize = (data: HabitsData): string => `${JSON.stringify(data, null, 2)
 
 const parse = (text: string): HabitsData => normalizeHabitsData(JSON.parse(text));
 
-// habits.json lives in the same folder as mindwtr.db and data.json
-// (portable build: profile\data next to mindwtr.exe; one file per workspace).
 async function resolvePaths() {
     const dataJsonPath = await invokeNative<string>('get_data_path_cmd');
     const dir = await dirname(dataJsonPath);
@@ -65,8 +63,6 @@ export function createTauriHabitsPersistence(): HabitsPersistence {
         async load() {
             const paths = await resolvePaths();
             if (await exists(paths.file)) {
-                // A read error (as opposed to bad JSON) is thrown on purpose: the store
-                // then stays read-only so the existing file can never be overwritten.
                 const text = await readTextFile(paths.file);
                 try {
                     return { data: parse(text), location: paths.file };
@@ -100,8 +96,6 @@ export function createTauriHabitsPersistence(): HabitsPersistence {
                     logWarn('Habits daily backup failed', { scope: 'habits', error });
                 }
             }
-            // Write to a temporary file first, then swap it in, so a crash mid-write
-            // never leaves a half-written habits.json behind.
             await writeTextFile(paths.temp, serialize(data));
             await rename(paths.temp, paths.file);
         },
@@ -125,7 +119,6 @@ async function backupOncePerDay(file: string, backupDir: string, today: string):
     }
 }
 
-// Used outside the desktop shell (browser preview, tests).
 export function createLocalStorageHabitsPersistence(): HabitsPersistence {
     return {
         async load() {
@@ -140,13 +133,11 @@ export function createLocalStorageHabitsPersistence(): HabitsPersistence {
             try {
                 globalThis.localStorage?.setItem(LOCAL_STORAGE_KEY, serialize(data));
             } catch {
-                // Browser storage may be unavailable; habits then live in memory only.
             }
         },
     };
 }
 
-// Sandbox (demo) mode must never touch real files.
 export function createMemoryHabitsPersistence(): HabitsPersistence {
     let stored = createEmptyHabitsData();
     return {

@@ -49,7 +49,6 @@ const getPersistence = (): HabitsPersistence => {
 const errorMessage = (error: unknown): string => (error instanceof Error ? error.message : String(error));
 
 export const useHabitsStore = create<HabitsState>((set, get) => {
-    // Saves run one at a time; while one is running only the newest snapshot waits.
     const drainSaves = async () => {
         while (pendingSave) {
             const snapshot = pendingSave;
@@ -109,8 +108,6 @@ export const useHabitsStore = create<HabitsState>((set, get) => {
             return get().ensureLoaded();
         },
 
-        // Changes are ignored until the file has been read, so an unreadable
-        // habits.json is never replaced by an empty one.
         mutate: (mutator) => {
             const state = get();
             if (state.loadState !== 'ready') return false;
@@ -183,7 +180,6 @@ export function useEnsureHabitsLoaded(): void {
     }, [ensureLoaded]);
 }
 
-// Local date that rolls over at midnight while the app stays open.
 export function useHabitsToday(): string {
     const [today, setToday] = useState(() => todayIso());
     useEffect(() => {

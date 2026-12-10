@@ -58,7 +58,6 @@ export function sortHabits(habits: readonly Habit[]): Habit[] {
     return [...habits].sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
 }
 
-// Sessions keep the order set in the editor.
 export function getSlotsForHabitOnDate(habit: Habit, date: string, entries: EntryIndex): HabitSlot[] {
     if (isHabitArchivedOn(habit, date)) return [];
     const version = getEffectiveVersion(habit, date);
@@ -111,8 +110,6 @@ export function getTimeBucket(time: string | undefined): TimeBucket {
     return 'evening';
 }
 
-// "today X/Y": X counts sessions with any status (done, missed or no opportunity),
-// Y counts sessions planned for today.
 export function countProgress(slots: readonly HabitSlot[]): { marked: number; total: number } {
     const marked = slots.filter((slot) => slot.entry?.status).length;
     return { marked, total: slots.length };
@@ -124,7 +121,6 @@ export function countCheckedItems(slot: HabitSlot): { checked: number; total: nu
     return { checked, total };
 }
 
-// Unmarked sessions from the previous days (newest first).
 export function getBacklogSlots(data: HabitsData, today: string, days: number = BACKLOG_DAYS): HabitSlot[] {
     const entries = indexEntries(data.entries);
     const slots: HabitSlot[] = [];
@@ -190,10 +186,6 @@ export function getMonthRows(data: HabitsData, year: number, month: number, toda
     return rows;
 }
 
-// ---------------------------------------------------------------------------
-// Entry changes
-// ---------------------------------------------------------------------------
-
 export type EntryChange =
     | { type: 'status'; status: HabitStatus | null }
     | { type: 'toggleItem'; itemId: string }
@@ -252,10 +244,6 @@ export function applyEntryChange(
     return { ...data, entries };
 }
 
-// ---------------------------------------------------------------------------
-// Habit definitions and versions
-// ---------------------------------------------------------------------------
-
 export type HabitDraft = {
     name: string;
     color: string;
@@ -306,7 +294,6 @@ export function draftFromHabit(habit: Habit, today: string): HabitDraft {
     };
 }
 
-// Trims texts, drops empty checklist items and variants without days.
 export function cleanSessions(sessions: readonly HabitSession[]): HabitSession[] {
     return cloneSessions(sessions).map((session) => {
         const cleaned: HabitSession = {
@@ -364,8 +351,6 @@ export function createHabitFromDraft(draft: HabitDraft, order: number, now: stri
     return habit;
 }
 
-// Name, color and the "building" flag are not versioned. Content changes create a
-// version valid from draft.validFrom; a version with the same date is replaced (e.g. a typo fix).
 export function applyDraftToHabit(habit: Habit, draft: HabitDraft, now: string): Habit {
     const sessions = cleanSessions(draft.sessions);
     const updated: Habit = { ...habit, name: draft.name.trim(), color: draft.color, updatedAt: now };
@@ -423,8 +408,6 @@ export function deleteHabitPermanently(data: HabitsData, habitId: string): Habit
     };
 }
 
-// Applies the order of `orderedIds` (e.g. after a drag); other habits keep
-// their relative order after them.
 export function reorderHabits(data: HabitsData, orderedIds: readonly string[]): HabitsData {
     const position = new Map(orderedIds.map((id, index) => [id, index]));
     const rest = sortHabits(data.habits).filter((habit) => !position.has(habit.id));
@@ -442,7 +425,6 @@ export function setBuildingFrameColor(data: HabitsData, color: string): HabitsDa
     return { ...data, settings: { ...(data.settings ?? {}), buildingFrameColor: color } };
 }
 
-// Moves an element of a list (used by drag and drop).
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
     if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return [...items];
     const next = [...items];

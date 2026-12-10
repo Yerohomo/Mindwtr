@@ -1,6 +1,3 @@
-// Local calendar dates (YYYY-MM-DD) used by the habits module.
-// All dates are local to the user's machine; no time zones are stored.
-
 const ISO_DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 
 const pad = (value: number): string => String(value).padStart(2, '0');
@@ -24,7 +21,6 @@ export function isIsoDate(value: unknown): value is string {
     return date.getFullYear() === year && date.getMonth() === month - 1 && date.getDate() === day;
 }
 
-// Noon avoids DST edge cases when adding days.
 export function parseIsoDate(iso: string): Date {
     const match = ISO_DATE_PATTERN.exec(iso);
     if (!match) return new Date(Number.NaN);
@@ -37,7 +33,6 @@ export function addDaysIso(iso: string, days: number): string {
     return toIsoDate(date);
 }
 
-// ISO weekday: 1 = Monday ... 7 = Sunday.
 export function isoWeekday(iso: string): number {
     const day = parseIsoDate(iso).getDay();
     return day === 0 ? 7 : day;
