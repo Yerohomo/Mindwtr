@@ -1,5 +1,8 @@
 export const CALENDAR_TASK_DRAG_MIME = 'application/x-mindwtr-task-id';
 export const CALENDAR_TASK_DRAG_KIND_MIME = 'application/x-mindwtr-calendar-item-kind';
+export const CALENDAR_SCHEDULED_ITEM_DRAG_MIME = 'application/x-mindwtr-calendar-scheduled-item';
+
+export type CalendarTaskDragKind = 'scheduled' | 'deadline' | 'planning';
 
 const CALENDAR_TASK_DRAG_TEXT_PREFIX = 'mindwtr-task:';
 const CALENDAR_TASK_DRAG_PREVIEW_CLASS = 'mindwtr-calendar-drag-preview';
@@ -12,7 +15,7 @@ type CalendarTaskDragDataTransfer = Pick<DataTransfer, 'getData' | 'setData'> & 
 };
 
 type CalendarTaskDragOptions = {
-    itemKind?: 'scheduled' | 'deadline';
+    itemKind?: CalendarTaskDragKind;
     variant?: 'calendar-block' | 'compact';
 };
 
@@ -33,6 +36,9 @@ export const setCalendarTaskDragData = (
     dataTransfer.setData(CALENDAR_TASK_DRAG_MIME, normalizedTaskId);
     if (options.itemKind) {
         dataTransfer.setData(CALENDAR_TASK_DRAG_KIND_MIME, options.itemKind);
+    }
+    if (options.itemKind === 'scheduled') {
+        dataTransfer.setData(CALENDAR_SCHEDULED_ITEM_DRAG_MIME, normalizedTaskId);
     }
     dataTransfer.setData('text/plain', `${CALENDAR_TASK_DRAG_TEXT_PREFIX}${normalizedTaskId}`);
 
@@ -99,11 +105,15 @@ export const getCalendarTaskDragTaskId = (
 
 export const getCalendarTaskDragItemKind = (
     dataTransfer: Pick<DataTransfer, 'getData'> | null,
-): 'scheduled' | 'deadline' | null => {
+): CalendarTaskDragKind | null => {
     if (!dataTransfer) return null;
     const kind = dataTransfer.getData(CALENDAR_TASK_DRAG_KIND_MIME).trim();
-    return kind === 'scheduled' || kind === 'deadline' ? kind : null;
+    return kind === 'scheduled' || kind === 'deadline' || kind === 'planning' ? kind : null;
 };
+
+export const hasCalendarScheduledItemDragData = (
+    dataTransfer: { types?: readonly string[] } | null,
+): boolean => Boolean(dataTransfer?.types?.includes(CALENDAR_SCHEDULED_ITEM_DRAG_MIME));
 
 export const hasCalendarTaskDragData = (
     dataTransfer: Pick<DataTransfer, 'getData'> & { types?: readonly string[] } | null,

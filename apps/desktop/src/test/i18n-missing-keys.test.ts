@@ -22,8 +22,6 @@ const EXCLUDED_DIR_NAMES = new Set(['node_modules', 'coverage', '__tests__', 'di
 const KNOWN_MISSING_KEYS = new Set([
     'board.reorderFollowsSort',
     'bulk.organizeApplied',
-    'calendar.collapsePlanningPanel',
-    'calendar.expandPlanningPanel',
     'common.clearSearch',
     'common.saving',
     'nav.obsidian',

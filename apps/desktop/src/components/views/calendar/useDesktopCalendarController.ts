@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
     buildCalendarEventTaskDraft,
     expandCalendarRecurringTaskSetInRange,
-    getCalendarPlanningCandidates,
     getWeekStartsOnIndex,
     findFreeSlotForDay as findCalendarFreeSlotForDay,
     isSlotFreeForDay as isCalendarSlotFreeForDay,
@@ -64,6 +63,8 @@ import { useCalendarExternalEvents } from './use-calendar-external-events';
 import { useCalendarMonthNavigation } from './use-calendar-month-navigation';
 import { useCalendarScheduleFeedback, useCalendarSelectedDay } from './use-calendar-selected-day';
 import { openProjectNextActionPrompt } from '../../Task/ProjectNextActionPromptHost';
+import type { CalendarTaskDragKind } from '../../../lib/calendar-task-drag';
+import { getPlannedStartTimeForDay } from './calendar-planner-model';
 
 
 const CALENDAR_SHOW_COMPLETED_KEY = 'mindwtr.calendar.showCompleted';
@@ -96,7 +97,7 @@ export function useDesktopCalendarController() {
         const [year, monthIndex, date] = localDayKey.split('-').map(Number);
         return new Date(year!, monthIndex!, date!).toISOString();
     }, [localDayKey]);
-    const { tasks, allTasks, projects, sections, areas, addTask, addProject, updateTask, people, settings, getDerivedState } = useTaskStore(
+    const { tasks, allTasks, projects, areas, addTask, addProject, updateTask, people, settings, getDerivedState } = useTaskStore(
         (state) => ({
             addProject: state.addProject,
             addTask: state.addTask,
@@ -106,7 +107,6 @@ export function useDesktopCalendarController() {
 
             allTasks: state._allTasks,
             projects: state.projects,
-            sections: state.sections,
             areas: state.areas,
             updateTask: state.updateTask,
             settings: state.settings,
@@ -118,9 +118,6 @@ export function useDesktopCalendarController() {
         allContexts = [],
         allTags = [],
         projectMap,
-        sequentialProjectIds = new Set<string>(),
-        sequentialWithinSectionProjectIds = new Set<string>(),
-        sequentialSectionKeys = new Set<string>(),
     } = getDerivedState();
     const { t, language } = useLanguage();
     const resolveText = useCallback(
@@ -129,7 +126,7 @@ export function useDesktopCalendarController() {
         },
         [t]
     );
-    const { priorities: prioritiesEnabled, timeEstimates: timeEstimatesEnabled } = resolveFeatureFlags(settings);
+    const { timeEstimates: timeEstimatesEnabled } = resolveFeatureFlags(settings);
     const quickAddParseOptions = useMemo(
         () => buildQuickAddParseOptions(settings, { tasks, _allTasks: allTasks, people }),
         [allTasks, people, settings, tasks],
@@ -305,29 +302,6 @@ export function useDesktopCalendarController() {
             .sort((a, b) => a.title.localeCompare(b.title)),
         [tasks, isSchedulableTask]
     );
-    const planningTasks = useMemo(() => getCalendarPlanningCandidates(
-        tasks.filter(isSchedulableTask),
-        {
-            limit: 8,
-            now: new Date(),
-            prioritizeByPriority: prioritiesEnabled,
-            projects,
-            sections,
-            sectionScopedProjectIds: sequentialWithinSectionProjectIds,
-            sequentialProjectIds,
-            sequentialSectionKeys,
-        },
-    ), [
-        isSchedulableTask,
-        prioritiesEnabled,
-        projects,
-        sections,
-        localDayKey,
-        sequentialProjectIds,
-        sequentialSectionKeys,
-        sequentialWithinSectionProjectIds,
-        tasks,
-    ]);
 
     const getDeadlinesForDay = (date: Date) => calendarTaskData.deadlinesByDay.get(dayKey(date)) ?? [];
     const getScheduledForDay = (date: Date) => calendarTaskData.scheduledByDay.get(dayKey(date)) ?? [];
@@ -511,7 +485,7 @@ export function useDesktopCalendarController() {
         feedback.showScheduleError(null);
     }, [feedback.showScheduleError, nav.revealDate, t, updateTask]);
 
-    const updateTaskDateFromDrop = useCallback(async (taskId: string, date: Date, itemKind?: 'scheduled' | 'deadline' | null) => {
+    const updateTaskDateFromDrop = useCallback(async (taskId: string, date: Date, itemKind?: CalendarTaskDragKind | null) => {
         const task = tasks.find((candidate) => candidate.id === taskId);
         if (!task) return;
 
@@ -538,7 +512,7 @@ export function useDesktopCalendarController() {
         }
     }, [saveDroppedDates, tasks]);
 
-    const updateTaskStartTimeFromDrop = useCallback(async (taskId: string, start: Date, itemKind?: 'scheduled' | 'deadline' | null) => {
+    const updateTaskStartTimeFromDrop = useCallback(async (taskId: string, start: Date, itemKind?: CalendarTaskDragKind | null) => {
         const task = tasks.find((candidate) => candidate.id === taskId);
         if (!task || (hasTimeComponent(task.dueDate) && (itemKind === 'deadline'
             || (itemKind === 'scheduled' && !hasTimeComponent(task.startTime))))) return;
@@ -549,6 +523,33 @@ export function useDesktopCalendarController() {
             reportError('Failed to schedule task from calendar drop', error);
         }
     }, [saveDroppedDates, tasks]);
+
+    const planTaskForDay = useCallback(async (
+        taskId: string,
+        date: Date,
+        options: { reveal?: boolean; allDay?: boolean } = {},
+    ): Promise<boolean> => {
+        const task = tasks.find((candidate) => candidate.id === taskId);
+        if (!task) return false;
+        const startTime = options.allDay ? formatDateInputValue(date) : getPlannedStartTimeForDay(task, date);
+        if (!isTaskDateCoherent({ startTime, dueDate: task.dueDate })) {
+            useUiStore.getState().showToast(t('timeline.dateEditFailed'), 'error');
+            return false;
+        }
+        try {
+            const result = await updateTask(task.id, { startTime });
+            if (!result.success) {
+                feedback.showScheduleError(result.error ?? resolveText('calendar.saveTaskFailed', 'Could not save the task.'));
+                return false;
+            }
+        } catch (error) {
+            reportError('Failed to plan task from calendar panel', error);
+            return false;
+        }
+        if (options.reveal) nav.revealDate(date);
+        feedback.showScheduleError(null);
+        return true;
+    }, [feedback.showScheduleError, nav.revealDate, resolveText, t, tasks, updateTask]);
 
     const getCalendarItemsForDate = (date: Date): CalendarCellItem[] => buildCalendarDayItems({
         completed: getCompletedForDay(date),
@@ -631,6 +632,7 @@ export function useDesktopCalendarController() {
             if (target instanceof HTMLElement) {
                 const tag = target.tagName.toLowerCase();
                 if (tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable) return;
+                if (target.closest('[data-calendar-planner-resize]')) return;
             }
 
             const consume = () => {
@@ -725,7 +727,7 @@ export function useDesktopCalendarController() {
         openQuickAddForStart: composer.openQuickAddForStart,
         openTask,
         openTaskFromCalendar,
-        planningTasks,
+        planTaskForDay,
         projects,
         quickAddSuggestionTokens,
         quickAddContextHistory,
@@ -775,6 +777,7 @@ export function useDesktopCalendarController() {
         viewMode,
         visibleSearchMatchCount,
         weekdayHeaders: nav.weekdayHeaders,
+        weekStartsOn,
         yearOptions: nav.yearOptions,
     };
 }
