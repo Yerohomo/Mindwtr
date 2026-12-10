@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type DragEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type DragEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { isSameDay, isToday } from 'date-fns';
 import { CalendarClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Minus, Plus, Search } from 'lucide-react';
 import {
@@ -49,6 +49,7 @@ import {
     type CalendarViewMode,
 } from './calendar/calendar-primitives';
 import { useDesktopCalendarController } from './calendar/useDesktopCalendarController';
+import { useCalendarPlannerWidth } from './calendar/calendar-planner-resize';
 import { getWorkspaceCache } from '../../lib/workspace-cache';
 
 const ALL_DAY_COLLAPSED_ROWS = 4;
@@ -73,6 +74,8 @@ export function CalendarView() {
 
     const [allDayExpanded, setAllDayExpanded] = useState(false);
     const [isPlanningPanelCollapsed, setIsPlanningPanelCollapsed] = useState(readPlanningPanelCollapsedPreference);
+    const plannerWidth = useCalendarPlannerWidth();
+    const [allDayDropDate, setAllDayDropDate] = useState<string | null>(null);
     const controller = useDesktopCalendarController();
     const {
         calendarBodyRef,
@@ -171,6 +174,45 @@ export function CalendarView() {
         }
         void updateTaskDateFromDrop(taskId, date, itemKind);
     }, [planTaskForDay, updateTaskDateFromDrop]);
+    const handleAllDayDragOver = useCallback((event: DragEvent<HTMLElement>, date: Date) => {
+        if (!hasCalendarTaskDragData(event.dataTransfer)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        const key = dayKey(date);
+        setAllDayDropDate((current) => (current === key ? current : key));
+    }, []);
+    const handleAllDayDragLeave = useCallback((event: DragEvent<HTMLElement>) => {
+        const related = event.relatedTarget;
+        if (related instanceof Node && event.currentTarget.contains(related)) return;
+        setAllDayDropDate(null);
+    }, []);
+    const handleDropOnAllDay = useCallback((event: DragEvent<HTMLElement>, date: Date) => {
+        setAllDayDropDate(null);
+        const taskId = getCalendarTaskDragTaskId(event.dataTransfer);
+        if (!taskId) return;
+        const itemKind = getCalendarTaskDragItemKind(event.dataTransfer);
+        event.preventDefault();
+        event.stopPropagation();
+        if (itemKind === 'planning' && event.altKey) {
+            void updateTaskDateFromDrop(taskId, date, 'deadline');
+            return;
+        }
+        if (itemKind === 'planning' || itemKind === 'scheduled') {
+            void planTaskForDay(taskId, date, { reveal: true, allDay: true });
+            return;
+        }
+        void updateTaskDateFromDrop(taskId, date, itemKind);
+    }, [planTaskForDay, updateTaskDateFromDrop]);
+    useEffect(() => {
+        if (!allDayDropDate) return;
+        const reset = () => setAllDayDropDate(null);
+        window.addEventListener('dragend', reset);
+        window.addEventListener('drop', reset);
+        return () => {
+            window.removeEventListener('dragend', reset);
+            window.removeEventListener('drop', reset);
+        };
+    }, [allDayDropDate]);
     const handleDropOnTimelineSlot = useCallback((event: DragEvent<HTMLElement>, date: Date) => {
         const taskId = getCalendarTaskDragTaskId(event.dataTransfer);
         if (!taskId) return;
@@ -553,8 +595,9 @@ export function CalendarView() {
                     "grid gap-6",
                     isPlanningPanelCollapsed
                         ? "xl:grid-cols-[minmax(0,1fr)_3.5rem]"
-                        : "xl:grid-cols-[minmax(0,1fr)_22rem]"
+                        : "xl:grid-cols-[minmax(0,1fr)_min(var(--calendar-planner-width),60%)]"
                 )}
+                style={isPlanningPanelCollapsed ? undefined : { '--calendar-planner-width': `${plannerWidth.width}px` } as CSSProperties}
             >
                 <div className="min-w-0 space-y-6">
                 {viewMode === 'month' && (
@@ -779,9 +822,14 @@ export function CalendarView() {
                                     <div
                                         key={dayKey(day)}
                                         data-calendar-all-day-drop-date={dayKey(day)}
-                                        className="min-h-12 space-y-1 border-r border-border p-2 last:border-r-0"
-                                        onDragOver={handleCalendarTaskDragOver}
-                                        onDrop={(event) => handleDropOnDueDate(event, day)}
+                                        data-drop-active={allDayDropDate === dayKey(day) || undefined}
+                                        className={cn(
+                                            "min-h-12 space-y-1 border-r border-border p-2 transition-colors last:border-r-0",
+                                            allDayDropDate === dayKey(day) && "bg-primary/10 ring-2 ring-inset ring-primary/50"
+                                        )}
+                                        onDragOver={(event) => handleAllDayDragOver(event, day)}
+                                        onDragLeave={handleAllDayDragLeave}
+                                        onDrop={(event) => handleDropOnAllDay(event, day)}
                                     >
                                         {allDayItems.map((item) => {
                                             if (item.kind === 'event') {
@@ -1117,6 +1165,9 @@ export function CalendarView() {
                     isCollapsed={isPlanningPanelCollapsed}
                     onCollapsedChange={handlePlanningPanelCollapsedChange}
                     onUnplanTask={handleUnplanTaskFromPanel}
+                    width={plannerWidth.width}
+                    onWidthChange={plannerWidth.setWidth}
+                    onWidthReset={plannerWidth.resetWidth}
                 />
         </div>
             <CalendarOpenTaskModal controller={controller} />
