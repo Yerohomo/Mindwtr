@@ -20,6 +20,20 @@ export const HABIT_COLORS = {
 } as const;
 export type HabitColor = keyof typeof HABIT_COLORS;
 export const HABIT_COLOR_KEYS = Object.keys(HABIT_COLORS) as HabitColor[];
+export const DEFAULT_BUILDING_FRAME_COLOR = '#8b5cf6';
+
+const HEX_COLOR_PATTERN = /^#[0-9a-f]{6}$/i;
+
+export const isHexColor = (value: unknown): value is string => typeof value === 'string' && HEX_COLOR_PATTERN.test(value);
+
+const isPresetColor = (value: unknown): value is HabitColor => typeof value === 'string' && value in HABIT_COLORS;
+
+// A habit color is either a preset key (e.g. "blue") or a custom "#rrggbb" value.
+export function resolveHabitColor(color: string | undefined): string {
+    if (isPresetColor(color)) return HABIT_COLORS[color];
+    if (isHexColor(color)) return color;
+    return HABIT_COLORS.blue;
+}
 
 export interface HabitItem {
     id: string;
@@ -54,12 +68,15 @@ export interface HabitVersion {
 export interface Habit {
     id: string;
     name: string;
-    color: HabitColor;
+    // Preset key or custom "#rrggbb".
+    color: string;
     order: number;
     createdAt: string;
     updatedAt: string;
     // The habit is no longer scheduled from this local date on.
     archivedOn?: string;
+    // Marks a habit that is still being built; shown with a frame.
+    building?: boolean;
     versions: HabitVersion[];
 }
 
@@ -76,25 +93,26 @@ export interface HabitEntry {
     updatedAt: string;
 }
 
-// habitId undefined = the pause applies to every habit. `to` undefined = open-ended.
-export interface HabitPause {
-    id: string;
-    habitId?: string;
-    from: string;
-    to?: string;
-    note?: string;
-    createdAt: string;
+export interface HabitsSettings {
+    buildingFrameColor?: string;
 }
 
+// Files written by the first version may also hold a "pauses" list. Pauses were
+// removed; the list is kept untouched in the file (like any unknown field) and ignored.
 export interface HabitsData {
     schemaVersion: number;
     habits: Habit[];
     entries: HabitEntry[];
-    pauses: HabitPause[];
+    settings?: HabitsSettings;
 }
 
 export function createEmptyHabitsData(): HabitsData {
-    return { schemaVersion: HABITS_SCHEMA_VERSION, habits: [], entries: [], pauses: [] };
+    return { schemaVersion: HABITS_SCHEMA_VERSION, habits: [], entries: [] };
+}
+
+export function getBuildingFrameColor(data: HabitsData): string {
+    const color = data.settings?.buildingFrameColor;
+    return isHexColor(color) ? color : DEFAULT_BUILDING_FRAME_COLOR;
 }
 
 export function createHabitId(): string {
@@ -166,7 +184,7 @@ function normalizeHabit(raw: unknown, index: number, fallbackTimestamp: string):
         .map((version) => normalizeVersion(version, fallbackTimestamp))
         .filter((version): version is HabitVersion => version !== null)
         .sort((a, b) => a.validFrom.localeCompare(b.validFrom));
-    const color = typeof raw.color === 'string' && raw.color in HABIT_COLORS ? raw.color as HabitColor : 'blue';
+    const color = isPresetColor(raw.color) ? raw.color : isHexColor(raw.color) ? raw.color.toLowerCase() : 'blue';
     const createdAt = asTimestamp(raw.createdAt, fallbackTimestamp);
     const habit: Habit = {
         ...raw,
@@ -180,6 +198,8 @@ function normalizeHabit(raw: unknown, index: number, fallbackTimestamp: string):
     };
     if (isIsoDate(raw.archivedOn)) habit.archivedOn = raw.archivedOn;
     else delete habit.archivedOn;
+    if (raw.building === true) habit.building = true;
+    else delete habit.building;
     return habit;
 }
 
@@ -222,20 +242,12 @@ function normalizeEntry(raw: unknown, fallbackTimestamp: string): HabitEntry | n
     return entry;
 }
 
-function normalizePause(raw: unknown, fallbackTimestamp: string): HabitPause | null {
-    if (!isRecord(raw)) return null;
-    const id = asNonEmptyString(raw.id);
-    if (!id || !isIsoDate(raw.from)) return null;
-    const pause: HabitPause = { ...raw, id, from: raw.from, createdAt: asTimestamp(raw.createdAt, fallbackTimestamp) };
-    const habitId = asNonEmptyString(raw.habitId);
-    if (habitId) pause.habitId = habitId;
-    else delete pause.habitId;
-    if (isIsoDate(raw.to) && raw.to >= raw.from) pause.to = raw.to;
-    else delete pause.to;
-    const note = asString(raw.note);
-    if (note) pause.note = note;
-    else delete pause.note;
-    return pause;
+function normalizeSettings(raw: unknown): HabitsSettings | undefined {
+    if (!isRecord(raw)) return undefined;
+    const settings: HabitsSettings = { ...raw };
+    if (isHexColor(raw.buildingFrameColor)) settings.buildingFrameColor = raw.buildingFrameColor.toLowerCase();
+    else delete settings.buildingFrameColor;
+    return settings;
 }
 
 // Tolerant reader: drops malformed records instead of failing, and keeps unknown
@@ -248,11 +260,12 @@ export function normalizeHabitsData(raw: unknown, now: string = new Date().toISO
     const entries = asArray(raw.entries)
         .map((entry) => normalizeEntry(entry, now))
         .filter((entry): entry is HabitEntry => entry !== null);
-    const pauses = asArray(raw.pauses)
-        .map((pause) => normalizePause(pause, now))
-        .filter((pause): pause is HabitPause => pause !== null);
     const schemaVersion = typeof raw.schemaVersion === 'number' && Number.isFinite(raw.schemaVersion)
         ? Math.max(raw.schemaVersion, HABITS_SCHEMA_VERSION)
         : HABITS_SCHEMA_VERSION;
-    return { ...raw, schemaVersion, habits, entries, pauses };
+    const data: HabitsData = { ...raw, schemaVersion, habits, entries };
+    const settings = normalizeSettings(raw.settings);
+    if (settings) data.settings = settings;
+    else delete data.settings;
+    return data;
 }

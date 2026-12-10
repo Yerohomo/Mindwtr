@@ -2,9 +2,7 @@ import { addDaysIso, isoWeekday, monthDates } from './habits-dates';
 import {
     createHabitId,
     type Habit,
-    type HabitColor,
     type HabitEntry,
-    type HabitPause,
     type HabitSession,
     type HabitStatus,
     type HabitsData,
@@ -21,7 +19,6 @@ export type HabitSlot = {
     version: HabitVersion;
     session: HabitSession;
     variant: HabitVariant;
-    pause?: HabitPause;
     entry?: HabitEntry;
 };
 
@@ -53,56 +50,32 @@ export const isHabitArchivedOn = (habit: Habit, date: string): boolean => (
 
 export const isHabitActive = (habit: Habit, today: string): boolean => !isHabitArchivedOn(habit, today);
 
-export function findPause(pauses: readonly HabitPause[], habitId: string, date: string): HabitPause | undefined {
-    return pauses.find((pause) => (
-        (pause.habitId === undefined || pause.habitId === habitId)
-        && pause.from <= date
-        && (pause.to === undefined || date <= pause.to)
-    ));
-}
-
-export const isPauseActiveOn = (pause: HabitPause, date: string): boolean => (
-    pause.from <= date && (pause.to === undefined || date <= pause.to)
-);
-
 export function getVariantForDay(session: HabitSession, weekday: number): HabitVariant | undefined {
     return session.variants.find((variant) => variant.days.includes(weekday));
 }
-
-const compareSessions = (a: HabitSession, b: HabitSession): number => {
-    if (a.time && b.time) return a.time.localeCompare(b.time);
-    if (a.time) return -1;
-    if (b.time) return 1;
-    return 0;
-};
 
 export function sortHabits(habits: readonly Habit[]): Habit[] {
     return [...habits].sort((a, b) => a.order - b.order || a.createdAt.localeCompare(b.createdAt));
 }
 
-export function getSlotsForHabitOnDate(
-    habit: Habit,
-    date: string,
-    pauses: readonly HabitPause[],
-    entries: EntryIndex,
-): HabitSlot[] {
+// Sessions keep the order set in the editor.
+export function getSlotsForHabitOnDate(habit: Habit, date: string, entries: EntryIndex): HabitSlot[] {
     if (isHabitArchivedOn(habit, date)) return [];
     const version = getEffectiveVersion(habit, date);
     if (!version) return [];
     const weekday = isoWeekday(date);
-    const pause = findPause(pauses, habit.id, date);
     const slots: HabitSlot[] = [];
-    for (const session of [...version.sessions].sort(compareSessions)) {
+    for (const session of version.sessions) {
         const variant = getVariantForDay(session, weekday);
         if (!variant) continue;
         const key = entryKey(habit.id, session.id, date);
-        slots.push({ key, date, habit, version, session, variant, pause, entry: entries.get(key) });
+        slots.push({ key, date, habit, version, session, variant, entry: entries.get(key) });
     }
     return slots;
 }
 
 export function getSlotsForDate(data: HabitsData, date: string, entries: EntryIndex = indexEntries(data.entries)): HabitSlot[] {
-    return sortHabits(data.habits).flatMap((habit) => getSlotsForHabitOnDate(habit, date, data.pauses, entries));
+    return sortHabits(data.habits).flatMap((habit) => getSlotsForHabitOnDate(habit, date, entries));
 }
 
 export function findSlot(
@@ -114,7 +87,7 @@ export function findSlot(
 ): HabitSlot | undefined {
     const habit = data.habits.find((candidate) => candidate.id === habitId);
     if (!habit) return undefined;
-    return getSlotsForHabitOnDate(habit, date, data.pauses, entries).find((slot) => slot.session.id === sessionId);
+    return getSlotsForHabitOnDate(habit, date, entries).find((slot) => slot.session.id === sessionId);
 }
 
 export const hasSessionLabel = (version: HabitVersion | undefined, session: HabitSession): boolean => (
@@ -138,17 +111,11 @@ export function getTimeBucket(time: string | undefined): TimeBucket {
     return 'evening';
 }
 
-// "today X/Y": X counts sessions with any status (done, missed or no chance),
-// Y counts sessions planned for today that are not paused.
+// "today X/Y": X counts sessions with any status (done, missed or no opportunity),
+// Y counts sessions planned for today.
 export function countProgress(slots: readonly HabitSlot[]): { marked: number; total: number } {
-    let marked = 0;
-    let total = 0;
-    for (const slot of slots) {
-        if (slot.pause) continue;
-        total += 1;
-        if (slot.entry?.status) marked += 1;
-    }
-    return { marked, total };
+    const marked = slots.filter((slot) => slot.entry?.status).length;
+    return { marked, total: slots.length };
 }
 
 export function countCheckedItems(slot: HabitSlot): { checked: number; total: number } {
@@ -157,20 +124,20 @@ export function countCheckedItems(slot: HabitSlot): { checked: number; total: nu
     return { checked, total };
 }
 
-// Unmarked, not paused sessions from the previous days (newest first).
+// Unmarked sessions from the previous days (newest first).
 export function getBacklogSlots(data: HabitsData, today: string, days: number = BACKLOG_DAYS): HabitSlot[] {
     const entries = indexEntries(data.entries);
     const slots: HabitSlot[] = [];
     for (let offset = 1; offset <= days; offset += 1) {
         const date = addDaysIso(today, -offset);
         for (const slot of getSlotsForDate(data, date, entries)) {
-            if (!slot.pause && !slot.entry?.status) slots.push(slot);
+            if (!slot.entry?.status) slots.push(slot);
         }
     }
     return slots;
 }
 
-export type MonthCellKind = 'none' | 'future' | 'paused' | 'unmarked' | HabitStatus;
+export type MonthCellKind = 'none' | 'future' | 'unmarked' | HabitStatus;
 
 export type MonthCell = {
     date: string;
@@ -197,19 +164,18 @@ export function getMonthRows(data: HabitsData, year: number, month: number, toda
             if (isHabitArchivedOn(habit, date)) continue;
             const version = getEffectiveVersion(habit, date);
             if (!version) continue;
-            for (const session of [...version.sessions].sort(compareSessions)) {
+            for (const session of version.sessions) {
                 if (!sessionOrder.includes(session.id)) sessionOrder.push(session.id);
                 sessionTitles.set(session.id, getSlotTitle(habit, session, version));
             }
         }
         for (const sessionId of sessionOrder) {
             const cells: MonthCell[] = dates.map((date) => {
-                const slot = getSlotsForHabitOnDate(habit, date, data.pauses, entries)
+                const slot = getSlotsForHabitOnDate(habit, date, entries)
                     .find((candidate) => candidate.session.id === sessionId);
                 if (!slot) return { date, kind: 'none' };
                 if (slot.entry?.status) return { date, kind: slot.entry.status, slot };
                 if (date > today) return { date, kind: 'future', slot };
-                if (slot.pause) return { date, kind: 'paused', slot };
                 return { date, kind: 'unmarked', slot };
             });
             rows.push({
@@ -292,7 +258,8 @@ export function applyEntryChange(
 
 export type HabitDraft = {
     name: string;
-    color: HabitColor;
+    color: string;
+    building: boolean;
     validFrom: string;
     sessions: HabitSession[];
 };
@@ -314,7 +281,7 @@ export function createEmptySession(label = ''): HabitSession {
 }
 
 export function createNewHabitDraft(today: string): HabitDraft {
-    return { name: '', color: 'blue', validFrom: today, sessions: [createEmptySession()] };
+    return { name: '', color: 'blue', building: false, validFrom: today, sessions: [createEmptySession()] };
 }
 
 const cloneSessions = (sessions: readonly HabitSession[]): HabitSession[] => (
@@ -333,6 +300,7 @@ export function draftFromHabit(habit: Habit, today: string): HabitDraft {
     return {
         name: habit.name,
         color: habit.color,
+        building: habit.building === true,
         validFrom: today,
         sessions: cloneSessions(version?.sessions ?? [createEmptySession()]),
     };
@@ -383,7 +351,7 @@ export function validateHabitDraft(draft: HabitDraft): DraftError[] {
 const sessionsSignature = (sessions: readonly HabitSession[]): string => JSON.stringify(cleanSessions(sessions));
 
 export function createHabitFromDraft(draft: HabitDraft, order: number, now: string): Habit {
-    return {
+    const habit: Habit = {
         id: createHabitId(),
         name: draft.name.trim(),
         color: draft.color,
@@ -392,13 +360,17 @@ export function createHabitFromDraft(draft: HabitDraft, order: number, now: stri
         updatedAt: now,
         versions: [{ id: createHabitId(), validFrom: draft.validFrom, createdAt: now, sessions: cleanSessions(draft.sessions) }],
     };
+    if (draft.building) habit.building = true;
+    return habit;
 }
 
-// Name and color are not versioned. Content changes create a version valid from
-// draft.validFrom; a version with the same date is replaced (e.g. a typo fix).
+// Name, color and the "building" flag are not versioned. Content changes create a
+// version valid from draft.validFrom; a version with the same date is replaced (e.g. a typo fix).
 export function applyDraftToHabit(habit: Habit, draft: HabitDraft, now: string): Habit {
     const sessions = cleanSessions(draft.sessions);
     const updated: Habit = { ...habit, name: draft.name.trim(), color: draft.color, updatedAt: now };
+    if (draft.building) updated.building = true;
+    else delete updated.building;
     const effective = getEffectiveVersion(habit, draft.validFrom);
     if (effective && sessionsSignature(effective.sessions) === sessionsSignature(sessions)) {
         return updated;
@@ -448,58 +420,33 @@ export function deleteHabitPermanently(data: HabitsData, habitId: string): Habit
         ...data,
         habits: data.habits.filter((habit) => habit.id !== habitId),
         entries: data.entries.filter((entry) => entry.habitId !== habitId),
-        pauses: data.pauses.filter((pause) => pause.habitId !== habitId),
     };
 }
 
-export function moveHabit(data: HabitsData, habitId: string, direction: -1 | 1, today: string): HabitsData {
-    const active = sortHabits(data.habits).filter((habit) => isHabitActive(habit, today));
-    const index = active.findIndex((habit) => habit.id === habitId);
-    const target = index + direction;
-    if (index < 0 || target < 0 || target >= active.length) return data;
-    const reordered = [...active];
-    [reordered[index], reordered[target]] = [reordered[target], reordered[index]];
-    const orderById = new Map(reordered.map((habit, order) => [habit.id, order]));
+// Applies the order of `orderedIds` (e.g. after a drag); other habits keep
+// their relative order after them.
+export function reorderHabits(data: HabitsData, orderedIds: readonly string[]): HabitsData {
+    const position = new Map(orderedIds.map((id, index) => [id, index]));
+    const rest = sortHabits(data.habits).filter((habit) => !position.has(habit.id));
+    rest.forEach((habit, index) => position.set(habit.id, orderedIds.length + index));
     return {
         ...data,
         habits: data.habits.map((habit) => {
-            const order = orderById.get(habit.id);
-            return order === undefined || order === habit.order ? habit : { ...habit, order };
+            const order = position.get(habit.id) ?? habit.order;
+            return order === habit.order ? habit : { ...habit, order };
         }),
     };
 }
 
-// ---------------------------------------------------------------------------
-// Pauses
-// ---------------------------------------------------------------------------
-
-export function addPause(
-    data: HabitsData,
-    pause: { habitId?: string; from: string; to?: string; note?: string },
-    now: string,
-): HabitsData {
-    const next: HabitPause = { id: createHabitId(), from: pause.from, createdAt: now };
-    if (pause.habitId) next.habitId = pause.habitId;
-    if (pause.to && pause.to >= pause.from) next.to = pause.to;
-    const note = pause.note?.trim();
-    if (note) next.note = note;
-    return { ...data, pauses: [...data.pauses, next] };
+export function setBuildingFrameColor(data: HabitsData, color: string): HabitsData {
+    return { ...data, settings: { ...(data.settings ?? {}), buildingFrameColor: color } };
 }
 
-// Ends a pause so that `lastDay` is its last paused day. A pause that has not
-// started by then is removed.
-export function endPause(data: HabitsData, pauseId: string, lastDay: string): HabitsData {
-    const pauses: HabitPause[] = [];
-    for (const pause of data.pauses) {
-        if (pause.id !== pauseId) {
-            pauses.push(pause);
-        } else if (pause.from <= lastDay) {
-            pauses.push({ ...pause, to: pause.to && pause.to < lastDay ? pause.to : lastDay });
-        }
-    }
-    return { ...data, pauses };
-}
-
-export function removePause(data: HabitsData, pauseId: string): HabitsData {
-    return { ...data, pauses: data.pauses.filter((pause) => pause.id !== pauseId) };
+// Moves an element of a list (used by drag and drop).
+export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
+    if (from === to || from < 0 || to < 0 || from >= items.length || to >= items.length) return [...items];
+    const next = [...items];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
+    return next;
 }

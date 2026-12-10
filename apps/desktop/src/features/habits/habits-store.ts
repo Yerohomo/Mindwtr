@@ -3,14 +3,12 @@ import { create } from 'zustand';
 import { logWarn } from '@mindwtr/core';
 import { todayIso } from './habits-dates';
 import {
-    addPause,
     applyEntryChange,
     deleteHabitPermanently,
     deleteHabitVersion,
-    endPause,
     isHabitActive,
-    moveHabit,
-    removePause,
+    reorderHabits,
+    setBuildingFrameColor,
     setHabitArchived,
     upsertHabitFromDraft,
     type HabitDraft,
@@ -169,10 +167,8 @@ export const habitsActions = {
     restore: (habitId: string) => mutate((data, now) => setHabitArchived(data, habitId, undefined, now)),
     deletePermanently: (habitId: string) => mutate((data) => deleteHabitPermanently(data, habitId)),
     deleteVersion: (habitId: string, versionId: string) => mutate((data, now) => deleteHabitVersion(data, habitId, versionId, now)),
-    move: (habitId: string, direction: -1 | 1, today: string) => mutate((data) => moveHabit(data, habitId, direction, today)),
-    addPause: (pause: { habitId?: string; from: string; to?: string; note?: string }) => mutate((data, now) => addPause(data, pause, now)),
-    endPause: (pauseId: string, lastDay: string) => mutate((data) => endPause(data, pauseId, lastDay)),
-    removePause: (pauseId: string) => mutate((data) => removePause(data, pauseId)),
+    reorder: (orderedIds: readonly string[]) => mutate((data) => reorderHabits(data, orderedIds)),
+    setBuildingFrameColor: (color: string) => mutate((data) => setBuildingFrameColor(data, color)),
 };
 
 export const selectHasActiveHabits = (state: HabitsState): boolean => {
