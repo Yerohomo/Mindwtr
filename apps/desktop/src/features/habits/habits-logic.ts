@@ -246,6 +246,7 @@ export function applyEntryChange(
 
 export type HabitDraft = {
     name: string;
+    description: string;
     color: string;
     building: boolean;
     validFrom: string;
@@ -269,7 +270,7 @@ export function createEmptySession(label = ''): HabitSession {
 }
 
 export function createNewHabitDraft(today: string): HabitDraft {
-    return { name: '', color: 'blue', building: false, validFrom: today, sessions: [createEmptySession()] };
+    return { name: '', description: '', color: 'blue', building: false, validFrom: today, sessions: [createEmptySession()] };
 }
 
 const cloneSessions = (sessions: readonly HabitSession[]): HabitSession[] => (
@@ -287,6 +288,7 @@ export function draftFromHabit(habit: Habit, today: string): HabitDraft {
     const version = getEffectiveVersion(habit, today) ?? habit.versions[habit.versions.length - 1];
     return {
         name: habit.name,
+        description: habit.description ?? '',
         color: habit.color,
         building: habit.building === true,
         validFrom: today,
@@ -337,6 +339,8 @@ export function validateHabitDraft(draft: HabitDraft): DraftError[] {
 
 const sessionsSignature = (sessions: readonly HabitSession[]): string => JSON.stringify(cleanSessions(sessions));
 
+export const cleanDescription = (description: string): string => (description.trim() ? description.replace(/\s+$/, '') : '');
+
 export function createHabitFromDraft(draft: HabitDraft, order: number, now: string): Habit {
     const habit: Habit = {
         id: createHabitId(),
@@ -348,6 +352,8 @@ export function createHabitFromDraft(draft: HabitDraft, order: number, now: stri
         versions: [{ id: createHabitId(), validFrom: draft.validFrom, createdAt: now, sessions: cleanSessions(draft.sessions) }],
     };
     if (draft.building) habit.building = true;
+    const description = cleanDescription(draft.description);
+    if (description) habit.description = description;
     return habit;
 }
 
@@ -356,6 +362,9 @@ export function applyDraftToHabit(habit: Habit, draft: HabitDraft, now: string):
     const updated: Habit = { ...habit, name: draft.name.trim(), color: draft.color, updatedAt: now };
     if (draft.building) updated.building = true;
     else delete updated.building;
+    const description = cleanDescription(draft.description);
+    if (description) updated.description = description;
+    else delete updated.description;
     const effective = getEffectiveVersion(habit, draft.validFrom);
     if (effective && sessionsSignature(effective.sessions) === sessionsSignature(sessions)) {
         return updated;

@@ -59,6 +59,7 @@ export interface HabitVersion {
 export interface Habit {
     id: string;
     name: string;
+    description?: string;
     color: string;
     order: number;
     createdAt: string;
@@ -186,6 +187,8 @@ function normalizeHabit(raw: unknown, index: number, fallbackTimestamp: string):
     else delete habit.archivedOn;
     if (raw.building === true) habit.building = true;
     else delete habit.building;
+    if (typeof raw.description === 'string' && raw.description.trim()) habit.description = raw.description;
+    else delete habit.description;
     return habit;
 }
 

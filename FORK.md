@@ -9,6 +9,16 @@ version; changes are listed below with their dates.
 
 ## Changes
 
+### 2026-12-10: Habit descriptions
+
+- A habit can have an optional description, edited like a task description:
+  Markdown with a formatting toolbar, undo and a preview.
+- The description is shown under the habit in the Habits view list (long text is
+  shortened with a More button). It is not shown in the Focus panel.
+- The description is not versioned: editing it changes it for all days, like the name.
+- It is stored as an optional `description` field in `habits.json`; files without it
+  work as before.
+
 ### 2026-12-10: Habits
 
 A habit tracker in the desktop app, kept separate from tasks. It shows what was done

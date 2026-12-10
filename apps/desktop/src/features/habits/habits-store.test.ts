@@ -17,6 +17,7 @@ function recordingPersistence(initial: HabitsData = createEmptyHabitsData()) {
 
 const draft = {
     name: 'Meditation',
+    description: '',
     color: 'violet',
     building: false,
     validFrom: '2026-12-01',
