@@ -40,7 +40,7 @@ function HabitSlotRow({ slot, frameColor, showDate = false }: { slot: HabitSlot;
                     type="button"
                     onClick={() => setExpanded((value) => !value)}
                     aria-expanded={expanded}
-                    title={tx('details.toggle')}
+                    title={tx('details:toggle')}
                     className="flex min-w-0 flex-1 items-center gap-2 rounded px-1 py-0.5 text-left text-sm hover:bg-muted/60"
                 >
                     <HabitColorDot color={slot.habit.color} />
@@ -85,11 +85,11 @@ function BacklogSection({ slots, frameColor }: { slots: HabitSlot[]; frameColor:
                 onClick={() => setOpen((value) => !value)}
                 aria-expanded={open}
                 className="flex w-full items-center gap-2 text-left text-sm"
-                title={tx('backlog.hint', { days: BACKLOG_DAYS })}
+                title={tx('backlog:hint', { days: BACKLOG_DAYS })}
             >
                 <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-                <span className="flex-1 font-medium">{tx('backlog.title', { count: slots.length })}</span>
-                <span className="text-xs text-muted-foreground">{open ? tx('backlog.hide') : tx('backlog.show')}</span>
+                <span className="flex-1 font-medium">{tx('backlog:title', { count: slots.length })}</span>
+                <span className="text-xs text-muted-foreground">{open ? tx('backlog:hide') : tx('backlog:show')}</span>
             </button>
             {open && (
                 <ul className="mt-1.5">
@@ -114,7 +114,7 @@ export function HabitsFocusPanel({ today, onOpenHabits }: { today: string; onOpe
     const bodyId = 'habits-focus-panel-body';
 
     return (
-        <section className="space-y-2 rounded-xl border border-border bg-card p-3" aria-label={tx('panel.title')} data-habits-panel>
+        <section className="space-y-2 rounded-xl border border-border bg-card p-3" aria-label={tx('panel:title')} data-habits-panel>
             <header className="flex items-center gap-2">
                 <h3 className="min-w-0 flex-1">
                     <button
@@ -122,27 +122,27 @@ export function HabitsFocusPanel({ today, onOpenHabits }: { today: string; onOpe
                         onClick={toggleCollapsed}
                         aria-expanded={!collapsed}
                         aria-controls={bodyId}
-                        title={collapsed ? tx('panel.expand') : tx('panel.collapse')}
+                        title={collapsed ? tx('panel:expand') : tx('panel:collapse')}
                         className="flex w-full items-center gap-2 rounded-md text-left font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30"
                     >
                         {collapsed
                             ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
                             : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
                         <Repeat className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-                        <span>{tx('panel.title')}</span>
-                        <span className="text-sm font-normal tabular-nums text-muted-foreground" title={tx('panel.todayHint')}>
-                            {tx('panel.today', progress)}
+                        <span>{tx('panel:title')}</span>
+                        <span className="text-sm font-normal tabular-nums text-muted-foreground" title={tx('panel:todayHint')}>
+                            {tx('panel:today', progress)}
                         </span>
                         {collapsed && backlog.length > 0 && (
-                            <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-label={tx('backlog.title', { count: backlog.length })} />
+                            <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-label={tx('backlog:title', { count: backlog.length })} />
                         )}
                     </button>
                 </h3>
                 <button
                     type="button"
                     onClick={onOpenHabits}
-                    aria-label={tx('panel.openView')}
-                    title={tx('panel.openView')}
+                    aria-label={tx('panel:openView')}
+                    title={tx('panel:openView')}
                     className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border bg-muted/50 text-muted-foreground transition-colors hover:bg-muted"
                 >
                     <CalendarDays className="h-4 w-4" />
@@ -152,12 +152,12 @@ export function HabitsFocusPanel({ today, onOpenHabits }: { today: string; onOpe
                 <div id={bodyId} className="space-y-2">
                     <BacklogSection slots={backlog} frameColor={frameColor} />
                     {groups.length === 0 ? (
-                        <p className="text-sm text-muted-foreground">{tx('panel.nothingToday')}</p>
+                        <p className="text-sm text-muted-foreground">{tx('panel:nothingToday')}</p>
                     ) : (
                         groups.map((group) => (
                             <div key={group.bucket}>
                                 <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
-                                    {tx(`bucket.${group.bucket}`)}
+                                    {tx(`bucket:${group.bucket}`)}
                                 </p>
                                 <ul>
                                     {group.slots.map((slot) => <HabitSlotRow key={slot.key} slot={slot} frameColor={frameColor} />)}

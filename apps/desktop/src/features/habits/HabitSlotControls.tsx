@@ -20,7 +20,6 @@ export function useBuildingFrameColor(): string {
     return useHabitsStore((state) => getBuildingFrameColor(state.data));
 }
 
-// Habits being built get a colored frame; others keep a transparent one so rows stay aligned.
 export const buildingFrameClass = 'rounded-md border-2 border-transparent';
 
 export const buildingFrameStyle = (building: boolean | undefined, color: string): CSSProperties | undefined => (
@@ -48,7 +47,7 @@ export function HabitStatusButtons({
         <div className="flex shrink-0 items-center gap-1" role="group">
             {STATUS_BUTTONS.map(({ status, Icon, activeClass }) => {
                 const active = current === status;
-                const label = tx(`status.${status}`);
+                const label = tx(`status:${status}`);
                 return (
                     <button
                         key={status}
@@ -56,7 +55,7 @@ export function HabitStatusButtons({
                         disabled={disabled}
                         aria-pressed={active}
                         aria-label={label}
-                        title={active ? `${label} · ${tx('status.clear')}` : label}
+                        title={active ? `${label} · ${tx('status:clear')}` : label}
                         onClick={() => habitsActions.setStatus(slot, active ? null : status)}
                         className={cn(
                             'inline-flex items-center justify-center rounded border transition-colors disabled:opacity-50',
@@ -80,7 +79,6 @@ export function HabitItemsProgress({ slot }: { slot: HabitSlot }) {
     return <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{checked}/{total}</span>;
 }
 
-// Checklist of the variant valid that day plus the entry note.
 export function HabitSlotDetails({ slot, showVersion = false }: { slot: HabitSlot; showVersion?: boolean }) {
     const { tx, formatDate } = useHabitsText();
     const savedNote = slot.entry?.note ?? '';
@@ -97,10 +95,10 @@ export function HabitSlotDetails({ slot, showVersion = false }: { slot: HabitSlo
     return (
         <div className="space-y-2 text-sm">
             {showVersion && (
-                <p className="text-xs text-muted-foreground">{tx('details.version', { date: formatDate(slot.version.validFrom) })}</p>
+                <p className="text-xs text-muted-foreground">{tx('details:version', { date: formatDate(slot.version.validFrom) })}</p>
             )}
             {slot.variant.items.length > 0 && (
-                <ul className="space-y-1" aria-label={tx('details.items')}>
+                <ul className="space-y-1" aria-label={tx('details:items')}>
                     {slot.variant.items.map((item) => {
                         const checked = Boolean(slot.entry?.items?.[item.id]);
                         return (
@@ -120,11 +118,11 @@ export function HabitSlotDetails({ slot, showVersion = false }: { slot: HabitSlo
                 </ul>
             )}
             <label className="block">
-                <span className="sr-only">{tx('details.note')}</span>
+                <span className="sr-only">{tx('details:note')}</span>
                 <textarea
                     value={note}
                     rows={2}
-                    placeholder={tx('details.notePlaceholder')}
+                    placeholder={tx('details:notePlaceholder')}
                     onChange={(event) => setNote(event.target.value)}
                     onBlur={commitNote}
                     onKeyDown={(event) => {

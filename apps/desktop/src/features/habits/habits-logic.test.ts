@@ -31,8 +31,6 @@ import {
 
 const NOW = '2026-12-01T08:00:00.000Z';
 
-// Training: morning session with a weekday and a weekend variant,
-// evening session on weekdays only (in this order).
 function trainingHabit(): Habit {
     return {
         id: 'h-training',
@@ -228,7 +226,6 @@ describe('habit entries', () => {
 describe('backlog and month', () => {
     it('lists unmarked sessions from the last days, newest first', () => {
         let data = dataWith(trainingHabit());
-        // 2026-12-08 is a Tuesday; the last 7 days hold 5 weekdays (2 sessions) and a weekend (1 session).
         expect(getBacklogSlots(data, '2026-12-08')).toHaveLength(12);
         const slot = findSlot(data, 'h-training', 's-morning', '2026-12-07')!;
         data = applyEntryChange(data, slot, { type: 'status', status: 'no_chance' }, NOW);
@@ -272,7 +269,6 @@ describe('normalizeHabitsData', () => {
             settings: { buildingFrameColor: 'not-a-color' },
         }, NOW) as HabitsData & { futureField?: unknown; pauses?: unknown };
         expect(data.futureField).toEqual({ keep: true });
-        // Pauses from the first version stay in the file untouched.
         expect(data.pauses).toEqual([{ id: 'p1', from: '2026-12-05' }]);
         expect(data.habits).toHaveLength(1);
         expect(data.entries.map((entry) => entry.id)).toEqual(['e1', 'e3']);

@@ -45,7 +45,6 @@ export function AgendaHeader({
     showListDetails,
     t,
 }: AgendaHeaderProps) {
-    // "Focus only" also collapses the habits panel next to the Focus view.
     useReportFocusOnlyToHabits(!collapseOtherSections);
     const filtersActive = filtersOpen || filterCount > 0;
     const filtersLabel = resolveText('filters.label', 'Filters');
