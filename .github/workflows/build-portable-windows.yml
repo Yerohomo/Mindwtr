@@ -1,14 +1,5 @@
 name: Build portable (Windows)
 
-# Builds the Windows portable version of this fork.
-# - Runs on every push to main and on pull requests to main.
-# - Can be started by hand: Actions -> "Build portable (Windows)" -> Run workflow.
-#   Tick "publish_release" to also attach the ZIP to a GitHub release (pre-release).
-# The result is the artifact "mindwtr_<version>-fork.<run>_<sha>_windows_x64_portable"
-# (Summary page of the run): unpack it anywhere and run mindwtr.exe.
-# Keep portable.txt next to the exe; data lives in profile\.
-# No signing or store secrets are needed.
-
 on:
   workflow_dispatch:
     inputs:
@@ -85,8 +76,6 @@ jobs:
             }
           }
 
-      # Informational: a failing test is reported but does not block the build.
-      # TypeScript errors still stop the build (tsc runs inside "tauri build").
       - name: Run habits tests
         continue-on-error: true
         shell: pwsh
