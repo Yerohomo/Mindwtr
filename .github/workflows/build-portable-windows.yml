@@ -193,6 +193,9 @@ jobs:
     name: Fork tests
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
     steps:
       - name: Checkout code
         uses: actions/checkout@08c6903cd8c0fde910a37f88322edcfb5dd907a8
@@ -208,9 +211,28 @@ jobs:
           bun install --frozen-lockfile || (echo "bun install failed, clearing cache and retrying..." && (bun pm cache rm || bun pm cache clean || true) && bun install --frozen-lockfile)
 
       - name: Run desktop tests for fork changes
+        shell: bash
         run: |
           cd apps/desktop
-          bun run test src/features/habits src/components/views/calendar src/components/views/CalendarView src/test/i18n-missing-keys.test.ts src/test/toast-i18n.test.ts
+          set -o pipefail
+          bun run test src/features/habits src/components/views/calendar src/components/views/CalendarView src/test/i18n-missing-keys.test.ts src/test/toast-i18n.test.ts 2>&1 | tee "$RUNNER_TEMP/fork-tests.log"
+
+      - name: Post failed test output to the pull request
+        if: failure() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          log="$RUNNER_TEMP/fork-tests.log"
+          [ -f "$log" ] || exit 0
+          {
+            echo "Fork tests failed on ${{ github.event.pull_request.head.sha }}."
+            echo
+            echo '```'
+            sed -e 's/\x1b\[[0-9;]*m//g' "$log" | grep -v '^\s*$' | tail -n 250 | cut -c1-300
+            echo '```'
+          } > "$RUNNER_TEMP/fork-tests-comment.md"
+          gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/fork-tests-comment.md"
 
   comments:
     name: Comment policy
