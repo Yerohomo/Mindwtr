@@ -527,11 +527,11 @@ export function useDesktopCalendarController() {
     const planTaskForDay = useCallback(async (
         taskId: string,
         date: Date,
-        options: { reveal?: boolean } = {},
+        options: { reveal?: boolean; allDay?: boolean } = {},
     ): Promise<boolean> => {
         const task = tasks.find((candidate) => candidate.id === taskId);
         if (!task) return false;
-        const startTime = getPlannedStartTimeForDay(task, date);
+        const startTime = options.allDay ? formatDateInputValue(date) : getPlannedStartTimeForDay(task, date);
         if (!isTaskDateCoherent({ startTime, dueDate: task.dueDate })) {
             useUiStore.getState().showToast(t('timeline.dateEditFailed'), 'error');
             return false;
