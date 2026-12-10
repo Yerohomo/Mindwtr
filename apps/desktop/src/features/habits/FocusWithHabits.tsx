@@ -21,8 +21,9 @@ function useIsWide(): boolean {
 }
 
 // Wraps the Focus view: on wide windows the habits panel sits in a sticky column on
-// the right of Today's Focus; on narrow ones it becomes a collapsed bar above it.
-// Without habits (or in focus mode) the Focus view renders exactly as before.
+// the right of Today's Focus; on narrow ones it sits above it. The panel can be
+// collapsed (and is collapsed by "Focus only"). Without habits (or in the
+// distraction-free focus mode) the Focus view renders exactly as before.
 export function FocusWithHabits({ children, onOpenHabits }: { children: ReactNode; onOpenHabits: () => void }) {
     useEnsureHabitsLoaded();
     const today = useHabitsToday();
@@ -35,7 +36,7 @@ export function FocusWithHabits({ children, onOpenHabits }: { children: ReactNod
     if (!wide) {
         return (
             <div className="space-y-4">
-                <HabitsFocusPanel today={today} onOpenHabits={onOpenHabits} collapsible />
+                <HabitsFocusPanel today={today} onOpenHabits={onOpenHabits} />
                 {children}
             </div>
         );

@@ -1,20 +1,31 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { Check, Minus, X } from 'lucide-react';
 import { cn } from '../../lib/utils';
 import { countCheckedItems, type HabitSlot } from './habits-logic';
-import { HABIT_COLORS, type HabitColor, type HabitStatus } from './habits-model';
-import { habitsActions } from './habits-store';
+import { getBuildingFrameColor, resolveHabitColor, type HabitStatus } from './habits-model';
+import { habitsActions, useHabitsStore } from './habits-store';
 import { useHabitsText } from './habits-i18n';
 
-export function HabitColorDot({ color, className }: { color: HabitColor; className?: string }) {
+export function HabitColorDot({ color, className }: { color: string; className?: string }) {
     return (
         <span
             aria-hidden="true"
             className={cn('inline-block h-2.5 w-2.5 shrink-0 rounded-full', className)}
-            style={{ backgroundColor: HABIT_COLORS[color] }}
+            style={{ backgroundColor: resolveHabitColor(color) }}
         />
     );
 }
+
+export function useBuildingFrameColor(): string {
+    return useHabitsStore((state) => getBuildingFrameColor(state.data));
+}
+
+// Habits being built get a colored frame; others keep a transparent one so rows stay aligned.
+export const buildingFrameClass = 'rounded-md border-2 border-transparent';
+
+export const buildingFrameStyle = (building: boolean | undefined, color: string): CSSProperties | undefined => (
+    building ? { borderColor: color } : undefined
+);
 
 const STATUS_BUTTONS: { status: HabitStatus; Icon: typeof Check; activeClass: string }[] = [
     { status: 'done', Icon: Check, activeClass: 'border-success bg-success text-success-foreground' },
@@ -88,7 +99,6 @@ export function HabitSlotDetails({ slot, showVersion = false }: { slot: HabitSlo
             {showVersion && (
                 <p className="text-xs text-muted-foreground">{tx('details.version', { date: formatDate(slot.version.validFrom) })}</p>
             )}
-            {slot.pause && <p className="text-xs text-muted-foreground">{tx('details.paused')}</p>}
             {slot.variant.items.length > 0 && (
                 <ul className="space-y-1" aria-label={tx('details.items')}>
                     {slot.variant.items.map((item) => {

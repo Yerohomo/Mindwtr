@@ -11,18 +11,30 @@ import {
     TIME_BUCKETS,
     type HabitSlot,
 } from './habits-logic';
+import { useHabitsPanelCollapsed } from './habits-panel-store';
 import { useHabitsStore } from './habits-store';
 import { useHabitsText } from './habits-i18n';
-import { HabitColorDot, HabitItemsProgress, HabitSlotDetails, HabitStatusButtons } from './HabitSlotControls';
+import {
+    buildingFrameClass,
+    buildingFrameStyle,
+    HabitColorDot,
+    HabitItemsProgress,
+    HabitSlotDetails,
+    HabitStatusButtons,
+    useBuildingFrameColor,
+} from './HabitSlotControls';
 
-function HabitSlotRow({ slot, showDate = false }: { slot: HabitSlot; showDate?: boolean }) {
+function HabitSlotRow({ slot, frameColor, showDate = false }: { slot: HabitSlot; frameColor: string; showDate?: boolean }) {
     const { tx, formatShortDay } = useHabitsText();
     const [expanded, setExpanded] = useState(false);
     const status = slot.entry?.status;
     const title = getSlotTitle(slot.habit, slot.session, slot.version);
-    const paused = Boolean(slot.pause) && !status;
     return (
-        <li className="py-1">
+        <li
+            className={cn('my-0.5 px-1 py-1', buildingFrameClass)}
+            style={buildingFrameStyle(slot.habit.building, frameColor)}
+            data-habit-building={slot.habit.building ? '' : undefined}
+        >
             <div className="flex items-center gap-2">
                 <button
                     type="button"
@@ -39,7 +51,7 @@ function HabitSlotRow({ slot, showDate = false }: { slot: HabitSlot; showDate?: 
                         <span
                             className={cn(
                                 'break-words',
-                                (status === 'done' || status === 'no_chance' || paused) && 'text-muted-foreground',
+                                (status === 'done' || status === 'no_chance') && 'text-muted-foreground',
                                 status === 'done' && 'line-through',
                             )}
                         >
@@ -51,11 +63,7 @@ function HabitSlotRow({ slot, showDate = false }: { slot: HabitSlot; showDate?: 
                     </span>
                     <HabitItemsProgress slot={slot} />
                 </button>
-                {paused ? (
-                    <span className="shrink-0 rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">{tx('status.paused')}</span>
-                ) : (
-                    <HabitStatusButtons slot={slot} />
-                )}
+                <HabitStatusButtons slot={slot} />
             </div>
             {expanded && (
                 <div className="ml-5 mt-1.5">
@@ -66,7 +74,7 @@ function HabitSlotRow({ slot, showDate = false }: { slot: HabitSlot; showDate?: 
     );
 }
 
-function BacklogSection({ slots }: { slots: HabitSlot[] }) {
+function BacklogSection({ slots, frameColor }: { slots: HabitSlot[]; frameColor: string }) {
     const { tx } = useHabitsText();
     const [open, setOpen] = useState(false);
     if (slots.length === 0) return null;
@@ -84,69 +92,65 @@ function BacklogSection({ slots }: { slots: HabitSlot[] }) {
                 <span className="text-xs text-muted-foreground">{open ? tx('backlog.hide') : tx('backlog.show')}</span>
             </button>
             {open && (
-                <ul className="mt-1.5 divide-y divide-border/40">
-                    {slots.map((slot) => <HabitSlotRow key={slot.key} slot={slot} showDate />)}
+                <ul className="mt-1.5">
+                    {slots.map((slot) => <HabitSlotRow key={slot.key} slot={slot} frameColor={frameColor} showDate />)}
                 </ul>
             )}
         </div>
     );
 }
 
-export function HabitsFocusPanel({
-    today,
-    onOpenHabits,
-    collapsible = false,
-}: {
-    today: string;
-    onOpenHabits: () => void;
-    collapsible?: boolean;
-}) {
+export function HabitsFocusPanel({ today, onOpenHabits }: { today: string; onOpenHabits: () => void }) {
     const { tx } = useHabitsText();
     const data = useHabitsStore((state) => state.data);
-    const [collapsed, setCollapsed] = useState(collapsible);
+    const frameColor = useBuildingFrameColor();
+    const [collapsed, toggleCollapsed] = useHabitsPanelCollapsed();
     const todaySlots = useMemo(() => getSlotsForDate(data, today), [data, today]);
     const backlog = useMemo(() => getBacklogSlots(data, today), [data, today]);
     const progress = countProgress(todaySlots);
     const groups = TIME_BUCKETS
         .map((bucket) => ({ bucket, slots: todaySlots.filter((slot) => getTimeBucket(slot.session.time) === bucket) }))
         .filter((group) => group.slots.length > 0);
-    const showBody = !collapsible || !collapsed;
+    const bodyId = 'habits-focus-panel-body';
 
     return (
         <section className="space-y-2 rounded-xl border border-border bg-card p-3" aria-label={tx('panel.title')} data-habits-panel>
             <header className="flex items-center gap-2">
-                {collapsible && (
+                <h3 className="min-w-0 flex-1">
                     <button
                         type="button"
-                        onClick={() => setCollapsed((value) => !value)}
+                        onClick={toggleCollapsed}
                         aria-expanded={!collapsed}
-                        aria-label={collapsed ? tx('panel.expand') : tx('panel.collapse')}
-                        className="inline-flex h-6 w-6 items-center justify-center rounded text-muted-foreground hover:bg-muted"
+                        aria-controls={bodyId}
+                        title={collapsed ? tx('panel.expand') : tx('panel.collapse')}
+                        className="flex w-full items-center gap-2 rounded-md text-left font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-primary/30"
                     >
-                        {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
+                        {collapsed
+                            ? <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />
+                            : <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />}
+                        <Repeat className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+                        <span>{tx('panel.title')}</span>
+                        <span className="text-sm font-normal tabular-nums text-muted-foreground" title={tx('panel.todayHint')}>
+                            {tx('panel.today', progress)}
+                        </span>
+                        {collapsed && backlog.length > 0 && (
+                            <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-label={tx('backlog.title', { count: backlog.length })} />
+                        )}
                     </button>
-                )}
-                <Repeat className="h-4 w-4 text-primary" aria-hidden="true" />
-                <h3 className="text-base font-semibold">{tx('panel.title')}</h3>
-                <span className="text-sm tabular-nums text-muted-foreground" title={tx('panel.todayHint')}>
-                    {tx('panel.today', progress)}
-                </span>
-                {collapsible && collapsed && backlog.length > 0 && (
-                    <AlertCircle className="h-4 w-4 text-warning" aria-label={tx('backlog.title', { count: backlog.length })} />
-                )}
+                </h3>
                 <button
                     type="button"
                     onClick={onOpenHabits}
                     aria-label={tx('panel.openView')}
                     title={tx('panel.openView')}
-                    className="ml-auto inline-flex h-7 w-7 items-center justify-center rounded border border-border bg-muted/50 text-muted-foreground transition-colors hover:bg-muted"
+                    className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded border border-border bg-muted/50 text-muted-foreground transition-colors hover:bg-muted"
                 >
                     <CalendarDays className="h-4 w-4" />
                 </button>
             </header>
-            {showBody && (
-                <>
-                    <BacklogSection slots={backlog} />
+            {!collapsed && (
+                <div id={bodyId} className="space-y-2">
+                    <BacklogSection slots={backlog} frameColor={frameColor} />
                     {groups.length === 0 ? (
                         <p className="text-sm text-muted-foreground">{tx('panel.nothingToday')}</p>
                     ) : (
@@ -155,13 +159,13 @@ export function HabitsFocusPanel({
                                 <p className="mt-1 text-xs font-medium uppercase tracking-wide text-muted-foreground">
                                     {tx(`bucket.${group.bucket}`)}
                                 </p>
-                                <ul className="divide-y divide-border/40">
-                                    {group.slots.map((slot) => <HabitSlotRow key={slot.key} slot={slot} />)}
+                                <ul>
+                                    {group.slots.map((slot) => <HabitSlotRow key={slot.key} slot={slot} frameColor={frameColor} />)}
                                 </ul>
                             </div>
                         ))
                     )}
-                </>
+                </div>
             )}
         </section>
     );
