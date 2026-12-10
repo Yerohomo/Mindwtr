@@ -176,7 +176,7 @@ const openNewTaskComposerForDay = async (dayText: string) => {
     });
 };
 
-const createTaskDragDataTransfer = (taskId: string, itemKind?: 'scheduled' | 'deadline'): DataTransfer => {
+const createTaskDragDataTransfer = (taskId: string, itemKind?: 'scheduled' | 'deadline' | 'planning'): DataTransfer => {
     const values = new Map<string, string>();
     const types: string[] = [];
     const dataTransfer = {
@@ -737,7 +737,9 @@ describe('CalendarView', () => {
         expect(storeMocks.taskStoreState.addTask).not.toHaveBeenCalled();
     });
 
-    it('plans unscheduled next actions from the calendar side panel', async () => {
+    const getPlanningPanel = () => document.querySelector('[data-calendar-planner]') as HTMLElement;
+
+    it('lists every unplanned next action in the calendar side panel and plans one on the selected day', async () => {
         storeMocks.taskStoreState.tasks = [
             makeTask({
                 id: 'task-plan',
@@ -758,23 +760,35 @@ describe('CalendarView', () => {
                 title: 'Focused today',
                 isFocusedToday: true,
             }),
+            makeTask({
+                id: 'task-inbox',
+                title: 'Inbox capture',
+                status: 'inbox',
+            }),
         ];
 
         renderCalendar();
         await flushCalendarEffects();
         await expandPlanningPanel();
 
-        const panel = screen.getByText('Plan next actions').closest('aside') as HTMLElement;
+        const panel = getPlanningPanel();
         expect(within(panel).getByText('Draft planning memo')).toBeInTheDocument();
         expect(within(panel).getByText('Review deadline brief')).toBeInTheDocument();
+        expect(within(panel).getByText('Focused today')).toBeInTheDocument();
         expect(within(panel).queryByText('Already scheduled')).not.toBeInTheDocument();
-        expect(within(panel).queryByText('Focused today')).not.toBeInTheDocument();
+        expect(within(panel).queryByText('Inbox capture')).not.toBeInTheDocument();
+
+        await act(async () => {
+            fireEvent.click(within(panel).getByRole('button', { name: /^All Next/ }));
+            await Promise.resolve();
+        });
+        expect(within(panel).getByText('Already scheduled')).toBeInTheDocument();
+        expect(window.localStorage.getItem('mindwtr:view:calendarPlanner:v1')).toContain('"scope":"all"');
 
         await selectDay('4');
-        const planTitle = panel.querySelector('[data-task-id="task-plan"]') as HTMLElement;
-        const planCard = planTitle.closest('[data-planning-task-id]') as HTMLElement;
+        const planCard = panel.querySelector('[data-planning-task-id="task-plan"]') as HTMLElement;
         await act(async () => {
-            fireEvent.click(within(planCard).getByRole('button', { name: 'Schedule' }));
+            fireEvent.click(within(planCard).getByRole('button', { name: /^Pick a free hour on/ }));
             await Promise.resolve();
         });
         await act(async () => {
@@ -787,8 +801,27 @@ describe('CalendarView', () => {
         }));
     });
 
+    it('searches the planning panel by task title', async () => {
+        storeMocks.taskStoreState.tasks = [
+            makeTask({ id: 'task-memo', title: 'Draft planning memo' }),
+            makeTask({ id: 'task-call', title: 'Call the accountant' }),
+        ];
 
-    it('drags a planning panel task onto a month day', async () => {
+        renderCalendar();
+        await flushCalendarEffects();
+        await expandPlanningPanel();
+
+        const panel = getPlanningPanel();
+        await act(async () => {
+            fireEvent.change(within(panel).getByPlaceholderText('Search task titles'), { target: { value: 'memo' } });
+            await Promise.resolve();
+        });
+
+        expect(within(panel).getByText('Draft planning memo')).toBeInTheDocument();
+        expect(within(panel).queryByText('Call the accountant')).not.toBeInTheDocument();
+    });
+
+    it('plans a task for tomorrow from the quick actions and undoes it', async () => {
         storeMocks.taskStoreState.tasks = [
             makeTask({
                 id: 'task-plan',
@@ -800,31 +833,75 @@ describe('CalendarView', () => {
         await flushCalendarEffects();
         await expandPlanningPanel();
 
-        const panel = screen.getByText('Plan next actions').closest('aside') as HTMLElement;
-        const planCard = panel.querySelector('[data-planning-task-id="task-plan"]') as HTMLElement;
+        const planCard = getPlanningPanel().querySelector('[data-planning-task-id="task-plan"]') as HTMLElement;
+        await act(async () => {
+            fireEvent.click(within(planCard).getByText('Tomorrow'));
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+            await Promise.resolve();
+        });
+
+        expect(storeMocks.taskStoreState.updateTask).toHaveBeenCalledWith('task-plan', {
+            startTime: '2026-04-04',
+        });
+
+        storeMocks.taskStoreState.updateTask.mockClear();
+        takeUndoableAction()?.();
+        expect(storeMocks.taskStoreState.updateTask).toHaveBeenCalledWith('task-plan', {
+            startTime: undefined,
+        });
+    });
+
+    it('drags a planning panel task onto a month day to plan it for that day', async () => {
+        storeMocks.taskStoreState.tasks = [
+            makeTask({
+                id: 'task-plan',
+                title: 'Draft planning memo',
+            }),
+        ];
+
+        renderCalendar();
+        await flushCalendarEffects();
+        await expandPlanningPanel();
+
+        const planCard = getPlanningPanel().querySelector('[data-planning-task-id="task-plan"]') as HTMLElement;
         expect(planCard).toHaveAttribute('draggable', 'true');
 
-
-        const values = new Map<string, string>();
-        const types: string[] = [];
-        const dataTransfer = {
-            dropEffect: 'none' as DataTransfer['dropEffect'],
-            effectAllowed: 'all' as DataTransfer['effectAllowed'],
-            types,
-            getData: vi.fn((type: string) => values.get(type) ?? ''),
-            setData: vi.fn((type: string, value: string) => {
-                values.set(type, value);
-                if (!types.includes(type)) types.push(type);
-            }),
-        } as unknown as DataTransfer;
-
+        const dataTransfer = createTaskDragDataTransfer('task-plan', 'planning');
         const dropTarget = document.querySelector('[data-calendar-drop-date="2026-04-04"]') as HTMLElement;
         expect(dropTarget).toBeTruthy();
 
         await act(async () => {
-            fireEvent.dragStart(planCard, { dataTransfer });
             fireEvent.dragOver(dropTarget, { dataTransfer });
             fireEvent.drop(dropTarget, { dataTransfer });
+            await Promise.resolve();
+        });
+
+        expect(storeMocks.taskStoreState.updateTask).toHaveBeenCalledWith('task-plan', {
+            startTime: '2026-04-04',
+        });
+    });
+
+    it('sets the due date when a planning panel task is dropped on a day with Alt held', async () => {
+        storeMocks.taskStoreState.tasks = [
+            makeTask({
+                id: 'task-plan',
+                title: 'Draft planning memo',
+            }),
+        ];
+
+        renderCalendar();
+        await flushCalendarEffects();
+        await expandPlanningPanel();
+
+        const dataTransfer = createTaskDragDataTransfer('task-plan', 'planning');
+        const dropTarget = document.querySelector('[data-calendar-drop-date="2026-04-04"]') as HTMLElement;
+        const dropEvent = createEvent.drop(dropTarget, { dataTransfer });
+        Object.defineProperty(dropEvent, 'altKey', { value: true });
+
+        await act(async () => {
+            fireEvent(dropTarget, dropEvent);
             await Promise.resolve();
         });
 
@@ -833,7 +910,7 @@ describe('CalendarView', () => {
         });
     });
 
-    it('explains disabled planning schedule buttons until a day is selected', async () => {
+    it('marks panel tasks as draggable with the planning kind', async () => {
         storeMocks.taskStoreState.tasks = [
             makeTask({
                 id: 'task-plan',
@@ -845,19 +922,73 @@ describe('CalendarView', () => {
         await flushCalendarEffects();
         await expandPlanningPanel();
 
-        const panel = screen.getByText('Plan next actions').closest('aside') as HTMLElement;
-        const planTitle = within(panel).getByText('Draft planning memo');
-        const planCard = planTitle.closest('[data-planning-task-id]') as HTMLElement;
-        const disabledHintTarget = within(planCard).getByTitle('Select a day to plan first.');
-        const scheduleButton = within(disabledHintTarget).getByRole('button', { name: 'Schedule' });
+        const planCard = getPlanningPanel().querySelector('[data-planning-task-id="task-plan"]') as HTMLElement;
+        const values = new Map<string, string>();
+        const dataTransfer = {
+            dropEffect: 'none' as DataTransfer['dropEffect'],
+            effectAllowed: 'all' as DataTransfer['effectAllowed'],
+            types: [] as string[],
+            getData: vi.fn((type: string) => values.get(type) ?? ''),
+            setData: vi.fn((type: string, value: string) => {
+                values.set(type, value);
+            }),
+        } as unknown as DataTransfer;
 
-        expect(scheduleButton).toBeDisabled();
-        expect(within(planCard).getByText('Select a day to plan first.')).toHaveClass('sr-only');
+        fireEvent.dragStart(planCard, { dataTransfer });
+
+        expect(values.get('application/x-mindwtr-task-id')).toBe('task-plan');
+        expect(values.get('application/x-mindwtr-calendar-item-kind')).toBe('planning');
+    });
+
+    it('removes a scheduled task from the calendar when it is dropped on the planning panel', async () => {
+        storeMocks.taskStoreState.tasks = [
+            makeTask({
+                id: 'task-scheduled',
+                title: 'Already scheduled',
+                startTime: '2026-04-04T09:00:00.000Z',
+            }),
+        ];
+
+        renderCalendar();
+        await flushCalendarEffects();
+        await expandPlanningPanel();
+
+        const panel = getPlanningPanel();
+        const dataTransfer = createTaskDragDataTransfer('task-scheduled', 'scheduled');
+        await act(async () => {
+            fireEvent.dragOver(panel, { dataTransfer });
+            await Promise.resolve();
+        });
+        expect(within(panel).getByText('Drop here to remove from calendar')).toBeInTheDocument();
+        await act(async () => {
+            fireEvent.drop(panel, { dataTransfer });
+            await Promise.resolve();
+        });
+
+        expect(storeMocks.taskStoreState.updateTask).toHaveBeenCalledWith('task-scheduled', {
+            startTime: undefined,
+            relativeStartOffset: undefined,
+        });
+    });
+
+    it('shows the free-slot schedule action only after a day is selected', async () => {
+        storeMocks.taskStoreState.tasks = [
+            makeTask({
+                id: 'task-plan',
+                title: 'Draft planning memo',
+            }),
+        ];
+
+        renderCalendar();
+        await flushCalendarEffects();
+        await expandPlanningPanel();
+
+        const planCard = getPlanningPanel().querySelector('[data-planning-task-id="task-plan"]') as HTMLElement;
+        expect(within(planCard).queryByRole('button', { name: /^Pick a free hour on/ })).not.toBeInTheDocument();
 
         await selectDay('4');
 
-        expect(within(planCard).queryByTitle('Select a day to plan first.')).not.toBeInTheDocument();
-        expect(within(planCard).getByRole('button', { name: 'Schedule' })).toBeEnabled();
+        expect(within(planCard).getByRole('button', { name: /^Pick a free hour on/ })).toBeEnabled();
     });
 
     it('defaults the calendar planning panel to collapsed and keeps the disclosure reversible', async () => {
@@ -1022,7 +1153,7 @@ describe('CalendarView', () => {
         expect(storeMocks.taskStoreState.deleteTask).not.toHaveBeenCalled();
     });
 
-    it('refreshes recurrence projections and planning candidates after local midnight while open', async () => {
+    it('refreshes recurrence projections after local midnight while open', async () => {
         vi.setSystemTime(new Date(2026, 3, 8, 23, 59, 59, 900));
         storeMocks.taskStoreState.tasks = [
             makeTask({
@@ -1035,17 +1166,6 @@ describe('CalendarView', () => {
                     rrule: 'FREQ=MONTHLY;BYMONTHDAY=9',
                 },
                 showFutureRecurrence: true,
-            }),
-            makeTask({
-                id: 'task-no-deadline',
-                title: 'No deadline',
-                createdAt: '2026-04-01T00:00:00.000Z',
-            }),
-            makeTask({
-                id: 'task-enters-due-soon',
-                title: 'Enters due-soon window',
-                dueDate: '2026-05-08',
-                createdAt: '2026-04-02T00:00:00.000Z',
             }),
         ];
 
@@ -1065,8 +1185,6 @@ describe('CalendarView', () => {
         expect(controller.getCalendarItemsForDate(projectedOccurrenceDate).some(
             (item) => 'task' in item && item.task.id === 'task-unscheduled-monthly'
         )).toBe(true);
-        expect(controller.planningTasks.map((task) => task.id).indexOf('task-no-deadline'))
-            .toBeLessThan(controller.planningTasks.map((task) => task.id).indexOf('task-enters-due-soon'));
 
         await act(async () => {
             vi.advanceTimersByTime(200);
@@ -1076,8 +1194,6 @@ describe('CalendarView', () => {
         expect(controller.getCalendarItemsForDate(projectedOccurrenceDate).some(
             (item) => 'task' in item && item.task.id === 'task-unscheduled-monthly'
         )).toBe(false);
-        expect(controller.planningTasks.map((task) => task.id).indexOf('task-enters-due-soon'))
-            .toBeLessThan(controller.planningTasks.map((task) => task.id).indexOf('task-no-deadline'));
     });
 
     it('shares the 500-occurrence cap across all recurring series', async () => {
