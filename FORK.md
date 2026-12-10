@@ -9,6 +9,12 @@ version; changes are listed below with their dates.
 
 ## Changes
 
+### 2026-12-11: No highlight on Today's Focus rows
+
+- Removed the blue border and tinted background that upstream added to Today's Focus
+  rows (upstream commit `c5e568f`). Today's Focus is already its own section.
+- Tasks starred for today no longer get the highlight in other Focus sections either.
+
 ### 2026-12-10: Habit descriptions
 
 - A habit can have an optional description, edited like a task description:
@@ -96,5 +102,6 @@ portable ZIP for Windows.
 
 - `apps/desktop/src/components/Layout.tsx`: sidebar entry, Habits view routing, Focus view width.
 - `apps/desktop/src/components/views/agenda/AgendaHeader.tsx`: passes the "Focus only" state to the habits panel.
+- `apps/desktop/src/index.css`: removed the `[data-focus-row]` highlight styles.
 
 New code lives in `apps/desktop/src/features/habits/`.
