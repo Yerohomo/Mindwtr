@@ -20,6 +20,7 @@ import {
     AlertTriangle,
     Plus,
     RefreshCw,
+    Repeat,
     type LucideIcon,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
@@ -37,6 +38,10 @@ import { openProjectNextActionPrompt, ProjectNextActionPromptHost } from './Task
 import { areaFilterSelectionToFilters, isTaskVisibleInInbox, resolveAreaFilterSelection, type AreaFilterSelection } from '@mindwtr/core';
 import { SyncService } from '../lib/sync-service';
 import { SidebarAreaFilter } from './ui/SidebarAreaFilter';
+import { FocusWithHabits } from '../features/habits/FocusWithHabits';
+import { HabitsView } from '../features/habits/HabitsView';
+import { getHabitsNavLabel } from '../features/habits/habits-i18n';
+import { selectHasActiveHabits, useHabitsStore } from '../features/habits/habits-store';
 import { SidebarWorkspaceSwitcher } from './workspaces/SidebarWorkspaceSwitcher';
 import { getCalendarTaskDragTaskId, hasCalendarTaskDragData } from '../lib/calendar-task-drag';
 import { stageCalendarDropLanding } from '../lib/calendar-view-params';
@@ -202,7 +207,8 @@ export function Layout({
         error: state.error,
         setError: state.setError,
     }), shallow);
-    const { t } = useLanguage();
+    const { t, language } = useLanguage();
+    const hasActiveHabits = useHabitsStore(selectHasActiveHabits);
     const userSidebarCollapsed = settings?.sidebarCollapsed ?? false;
     const [compactViewport, setCompactViewport] = useState(() => (
         typeof window !== 'undefined'
@@ -385,6 +391,7 @@ export function Layout({
         'contexts',
         'search',
         'agenda',
+        'habits',
         'obsidian',
     ]);
     const isWideView = wideViews.has(contentView);
@@ -403,6 +410,7 @@ export function Layout({
             label: tFallback(t, 'nav.sectionFocus', 'Focus'),
             items: [
                 { id: 'agenda', labelKey: 'nav.agenda', icon: Target, tone: 'primary' },
+                { id: 'habits', fallbackLabel: getHabitsNavLabel(language), icon: Repeat, tone: 'primary' },
                 { id: 'inbox', labelKey: 'nav.inbox', icon: TASK_STATUS_ICONS.inbox, count: inboxCount, tone: 'primary' },
             ],
         },
@@ -453,7 +461,7 @@ export function Layout({
             ...section,
             items: section.items.filter((item) => !isSidebarRowHidden(item.id, hiddenSidebarViews, shownOptInSidebarViews)),
         }))
-        .filter((section) => section.items.length > 0), [hiddenSidebarViews, inboxCount, isObsidianEnabled, isTimelineEnabled, shownOptInSidebarViews, t]);
+        .filter((section) => section.items.length > 0), [hiddenSidebarViews, inboxCount, isObsidianEnabled, isTimelineEnabled, language, shownOptInSidebarViews, t]);
 
     const [collapsedSections, setCollapsedSections] = useState<Set<string>>(() => loadCollapsedSections());
 
@@ -1121,6 +1129,8 @@ export function Layout({
                         ? "max-w-[800px]"
                         : isFullWidthView
                             ? "w-full max-w-none"
+                        : contentView === 'agenda' && hasActiveHabits
+                            ? "w-full max-w-[1440px]"
 
 
                             : contentView === 'calendar' || contentView === 'timeline'
@@ -1166,7 +1176,11 @@ export function Layout({
                             </button>
                         </div>
                     )}
-                    {children}
+                    {contentView === 'habits' ? (
+                        <HabitsView />
+                    ) : contentView === 'agenda' ? (
+                        <FocusWithHabits onOpenHabits={() => onViewChange('habits')}>{children}</FocusWithHabits>
+                    ) : children}
                 </div>
             </main>
             <ProjectNextActionPromptHost />

@@ -4,6 +4,7 @@ import { DEFAULT_FOCUS_SORT_BY, FOCUS_SORT_OPTIONS, tFallback, type SortField } 
 import { ToolbarButton } from '../list/list-toolbar';
 import { ViewControls } from '../list/ViewControls';
 import { FOCUS_AXES, type NextGroupBy } from '../list/next-grouping';
+import { useReportFocusOnlyToHabits } from '../../../features/habits/habits-panel-store';
 
 type AgendaHeaderProps = {
     selectionMode: boolean;
@@ -44,6 +45,7 @@ export function AgendaHeader({
     showListDetails,
     t,
 }: AgendaHeaderProps) {
+    useReportFocusOnlyToHabits(!collapseOtherSections);
     const filtersActive = filtersOpen || filterCount > 0;
     const filtersLabel = resolveText('filters.label', 'Filters');
     const detailsLabel = showListDetails
