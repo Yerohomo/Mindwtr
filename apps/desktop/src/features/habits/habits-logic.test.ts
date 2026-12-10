@@ -163,6 +163,25 @@ describe('habit versions', () => {
         expect(deleteHabitVersion(removed, 'h-training', 'v1', NOW).habits[0].versions).toHaveLength(1);
     });
 
+    it('stores the description outside versions and drops it when empty', () => {
+        let data = dataWith(trainingHabit());
+        const withDescription = draftFromHabit(data.habits[0], '2026-12-07');
+        expect(withDescription.description).toBe('');
+        withDescription.description = '**Why:** more energy\n\n- warm up first  \n';
+        data = upsertHabitFromDraft(data, 'h-training', withDescription, NOW);
+        expect(data.habits[0].description).toBe('**Why:** more energy\n\n- warm up first');
+        expect(data.habits[0].versions).toHaveLength(1);
+        expect(draftFromHabit(data.habits[0], '2026-12-07').description).toBe(data.habits[0].description);
+
+        const cleared = draftFromHabit(data.habits[0], '2026-12-07');
+        cleared.description = '   \n ';
+        data = upsertHabitFromDraft(data, 'h-training', cleared, NOW);
+        expect(data.habits[0].description).toBeUndefined();
+
+        const created = upsertHabitFromDraft(dataWith(), undefined, { ...withDescription, name: 'Reading' }, NOW);
+        expect(created.habits[0].description).toBe('**Why:** more energy\n\n- warm up first');
+    });
+
     it('validates drafts', () => {
         const draft = draftFromHabit(trainingHabit(), '2026-12-01');
         expect(validateHabitDraft(draft)).toEqual([]);
@@ -175,7 +194,7 @@ describe('habit versions', () => {
 
     it('creates new habits at the end of the list', () => {
         const data = upsertHabitFromDraft(dataWith(trainingHabit()), undefined, {
-            name: 'Meditation', color: '#123abc', building: true, validFrom: '2026-12-07',
+            name: 'Meditation', description: '', color: '#123abc', building: true, validFrom: '2026-12-07',
             sessions: [{ id: 's1', label: '', variants: [{ id: 'v', days: [1, 2, 3, 4, 5, 6, 7], items: [{ id: 'x', title: '  ' }] }] }],
         }, NOW);
         expect(data.habits[1].order).toBe(1);
@@ -277,6 +296,14 @@ describe('normalizeHabitsData', () => {
         expect(getBuildingFrameColor(data)).toBe(DEFAULT_BUILDING_FRAME_COLOR);
         expect(getBuildingFrameColor(setBuildingFrameColor(data, '#ff0000'))).toBe('#ff0000');
         expect(normalizeHabitsData(null)).toEqual(createEmptyHabitsData());
+    });
+
+    it('keeps text descriptions and drops empty or invalid ones', () => {
+        const description = (value: unknown) => normalizeHabitsData({ habits: [{ ...trainingHabit(), description: value }] }, NOW).habits[0].description;
+        expect(description('Read **10** pages')).toBe('Read **10** pages');
+        expect(description('  ')).toBeUndefined();
+        expect(description(42)).toBeUndefined();
+        expect(normalizeHabitsData({ habits: [trainingHabit()] }, NOW).habits[0].description).toBeUndefined();
     });
 
     it('accepts preset and custom colors and falls back to blue', () => {

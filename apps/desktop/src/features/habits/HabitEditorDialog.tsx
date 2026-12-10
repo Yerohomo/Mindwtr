@@ -24,6 +24,7 @@ import {
 import { habitsActions } from './habits-store';
 import { useHabitsText } from './habits-i18n';
 import { SortableItem, SortableList } from './HabitSortable';
+import { HabitDescriptionField } from './HabitDescriptionField';
 
 const inputClass = 'w-full rounded-md border border-border bg-background px-2.5 py-1.5 text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-primary/40';
 const smallButtonClass = 'inline-flex items-center gap-1 rounded border border-border bg-muted/50 px-2 py-1 text-xs text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
@@ -111,6 +112,17 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                             </div>
                         </div>
                     </div>
+                </div>
+
+                <div className="space-y-1">
+                    <span id="habit-editor-description" className="text-sm font-medium">{tx('editor:description')}</span>
+                    <p className="text-xs text-muted-foreground">{tx('editor:descriptionHint')}</p>
+                    <HabitDescriptionField
+                        value={draft.description}
+                        onChange={(description) => setDraft((current) => ({ ...current, description }))}
+                        placeholder={tx('editor:descriptionPlaceholder')}
+                        labelledBy="habit-editor-description"
+                    />
                 </div>
 
                 <div className="flex items-start gap-3">

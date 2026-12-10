@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
     AlertCircle,
     Archive,
@@ -13,6 +13,7 @@ import {
     X,
 } from 'lucide-react';
 import { ConfirmModal } from '../../components/ConfirmModal';
+import { Markdown } from '../../components/Markdown';
 import { AreaColorPicker } from '../../components/views/projects/AreaColorPicker';
 import { cn } from '../../lib/utils';
 import { isoWeekday, monthDates, shiftMonth } from './habits-dates';
@@ -240,6 +241,42 @@ function BacklogCard({ today }: { today: string }) {
     );
 }
 
+function HabitDescription({ markdown }: { markdown: string }) {
+    const { tx } = useHabitsText();
+    const contentRef = useRef<HTMLDivElement | null>(null);
+    const [expanded, setExpanded] = useState(false);
+    const [overflowing, setOverflowing] = useState(false);
+
+    useLayoutEffect(() => {
+        const element = contentRef.current;
+        if (!element || expanded) return;
+        const measure = () => setOverflowing(element.scrollHeight > element.clientHeight + 2);
+        measure();
+        if (typeof ResizeObserver === 'undefined') return;
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [expanded, markdown]);
+
+    return (
+        <div className="ml-9 mt-1" data-habit-description>
+            <div ref={contentRef} className={cn(!expanded && 'max-h-[4.5rem] overflow-hidden')}>
+                <Markdown markdown={markdown} className="space-y-1 text-xs leading-relaxed text-muted-foreground" />
+            </div>
+            {(overflowing || expanded) && (
+                <button
+                    type="button"
+                    aria-expanded={expanded}
+                    onClick={() => setExpanded((value) => !value)}
+                    className="mt-1 text-[11px] font-medium text-primary hover:underline"
+                >
+                    {expanded ? tx('description:less') : tx('description:more')}
+                </button>
+            )}
+        </div>
+    );
+}
+
 function HabitListItem({
     habit,
     today,
@@ -299,6 +336,7 @@ function HabitListItem({
                             <Archive className="h-4 w-4" />
                         </button>
                     </div>
+                    {habit.description && <HabitDescription markdown={habit.description} />}
                     {showHistory && (
                         <ol className="ml-9 mt-2 space-y-2 border-l border-border pl-3">
                             {versions.map((version) => (
