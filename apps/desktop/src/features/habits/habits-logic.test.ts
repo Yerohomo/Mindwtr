@@ -34,7 +34,7 @@ const NOW = '2026-12-01T08:00:00.000Z';
 function trainingHabit(): Habit {
     return {
         id: 'h-training',
-        name: 'Trening',
+        name: 'Workout',
         color: 'green',
         order: 0,
         createdAt: NOW,
@@ -47,18 +47,18 @@ function trainingHabit(): Habit {
                 sessions: [
                     {
                         id: 's-morning',
-                        label: 'Rano',
+                        label: 'Morning',
                         time: '07:00',
                         variants: [
-                            { id: 'var-wd', days: [1, 2, 3, 4, 5], items: [{ id: 'i-push', title: 'Pompki' }, { id: 'i-squat', title: 'Przysiady' }] },
-                            { id: 'var-we', days: [6, 7], items: [{ id: 'i-run', title: 'Bieg 5 km' }] },
+                            { id: 'var-wd', days: [1, 2, 3, 4, 5], items: [{ id: 'i-push', title: 'Push-ups' }, { id: 'i-squat', title: 'Squats' }] },
+                            { id: 'var-we', days: [6, 7], items: [{ id: 'i-run', title: '5 km run' }] },
                         ],
                     },
                     {
                         id: 's-evening',
-                        label: 'Wieczór',
+                        label: 'Evening',
                         time: '19:00',
-                        variants: [{ id: 'var-ev', days: [1, 2, 3, 4, 5], items: [{ id: 'i-stretch', title: 'Rozciąganie' }] }],
+                        variants: [{ id: 'var-ev', days: [1, 2, 3, 4, 5], items: [{ id: 'i-stretch', title: 'Stretching' }] }],
                     },
                 ],
             },
@@ -98,7 +98,7 @@ describe('habit scheduling', () => {
 
         const sunday = getSlotsForDate(data, '2026-12-06');
         expect(sunday.map((slot) => slot.session.id)).toEqual(['s-morning']);
-        expect(sunday[0].variant.items[0].title).toBe('Bieg 5 km');
+        expect(sunday[0].variant.items[0].title).toBe('5 km run');
     });
 
     it('does not schedule before the first version or after archiving', () => {
@@ -112,9 +112,9 @@ describe('habit scheduling', () => {
     it('titles sessions only when a habit has more than one or a label', () => {
         const habit = trainingHabit();
         const version = habit.versions[0];
-        expect(getSlotTitle(habit, version.sessions[0], version)).toBe('Trening · Rano');
+        expect(getSlotTitle(habit, version.sessions[0], version)).toBe('Workout · Morning');
         const single = { ...version, sessions: [{ ...version.sessions[0], label: '' }] };
-        expect(getSlotTitle(habit, single.sessions[0], single)).toBe('Trening');
+        expect(getSlotTitle(habit, single.sessions[0], single)).toBe('Workout');
     });
 
     it('groups times into buckets', () => {
@@ -144,19 +144,19 @@ describe('habit versions', () => {
     it('replaces a version with the same date and skips unchanged content', () => {
         let data = dataWith(trainingHabit());
         const unchanged = draftFromHabit(data.habits[0], '2026-12-01');
-        unchanged.name = 'Trening siłowy';
+        unchanged.name = 'Strength workout';
         data = upsertHabitFromDraft(data, 'h-training', unchanged, NOW);
         expect(data.habits[0].versions).toHaveLength(1);
-        expect(data.habits[0].name).toBe('Trening siłowy');
+        expect(data.habits[0].name).toBe('Strength workout');
 
         const first = draftFromHabit(data.habits[0], '2026-12-01');
-        first.sessions[1].variants[0].items[0].title = 'Rozciagnie';
+        first.sessions[1].variants[0].items[0].title = 'Strecthing';
         data = upsertHabitFromDraft(data, 'h-training', first, NOW);
         const fix = draftFromHabit(data.habits[0], '2026-12-01');
-        fix.sessions[1].variants[0].items[0].title = 'Rozciąganie 15 min';
+        fix.sessions[1].variants[0].items[0].title = 'Stretching 15 min';
         data = upsertHabitFromDraft(data, 'h-training', fix, NOW);
         expect(data.habits[0].versions).toHaveLength(2);
-        expect(findSlot(data, 'h-training', 's-evening', '2026-12-01')?.variant.items[0].title).toBe('Rozciąganie 15 min');
+        expect(findSlot(data, 'h-training', 's-evening', '2026-12-01')?.variant.items[0].title).toBe('Stretching 15 min');
 
         const removed = deleteHabitVersion(data, 'h-training', data.habits[0].versions[1].id, NOW);
         expect(removed.habits[0].versions).toHaveLength(1);
@@ -175,7 +175,7 @@ describe('habit versions', () => {
 
     it('creates new habits at the end of the list', () => {
         const data = upsertHabitFromDraft(dataWith(trainingHabit()), undefined, {
-            name: 'Medytacja', color: '#123abc', building: true, validFrom: '2026-12-07',
+            name: 'Meditation', color: '#123abc', building: true, validFrom: '2026-12-07',
             sessions: [{ id: 's1', label: '', variants: [{ id: 'v', days: [1, 2, 3, 4, 5, 6, 7], items: [{ id: 'x', title: '  ' }] }] }],
         }, NOW);
         expect(data.habits[1].order).toBe(1);
@@ -183,7 +183,7 @@ describe('habit versions', () => {
         expect(data.habits[1].building).toBe(true);
         expect(resolveHabitColor(data.habits[1].color)).toBe('#123abc');
         const moved = reorderHabits(data, [data.habits[1].id, 'h-training']);
-        expect(getSlotsForDate(moved, '2026-12-07')[0].habit.name).toBe('Medytacja');
+        expect(getSlotsForDate(moved, '2026-12-07')[0].habit.name).toBe('Meditation');
 
         const notBuilding = draftFromHabit(moved.habits[1], '2026-12-07');
         notBuilding.building = false;
@@ -211,8 +211,8 @@ describe('habit entries', () => {
         expect(data.entries[0].status).toBeUndefined();
         data = applyEntryChange(data, slot, { type: 'toggleItem', itemId: 'i-squat' }, NOW);
         expect(data.entries[0].status).toBe('done');
-        data = applyEntryChange(data, slot, { type: 'note', note: '  bolało kolano ' }, NOW);
-        expect(data.entries[0].note).toBe('bolało kolano');
+        data = applyEntryChange(data, slot, { type: 'note', note: '  knee hurt ' }, NOW);
+        expect(data.entries[0].note).toBe('knee hurt');
     });
 
     it('counts today progress', () => {
@@ -238,7 +238,7 @@ describe('backlog and month', () => {
         const slot = findSlot(data, 'h-training', 's-morning', '2026-12-01')!;
         data = applyEntryChange(data, slot, { type: 'status', status: 'done' }, NOW);
         const rows = getMonthRows(data, 2026, 12, '2026-12-07');
-        expect(rows.map((row) => row.title)).toEqual(['Trening · Rano', 'Trening · Wieczór']);
+        expect(rows.map((row) => row.title)).toEqual(['Workout · Morning', 'Workout · Evening']);
         const morning = rows[0].cells;
         expect(morning).toHaveLength(31);
         expect(morning[0].kind).toBe('done');

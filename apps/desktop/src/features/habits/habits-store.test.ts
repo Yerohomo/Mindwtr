@@ -16,7 +16,7 @@ function recordingPersistence(initial: HabitsData = createEmptyHabitsData()) {
 }
 
 const draft = {
-    name: 'Medytacja',
+    name: 'Meditation',
     color: 'violet',
     building: false,
     validFrom: '2026-12-01',
@@ -36,7 +36,7 @@ describe('habits store', () => {
         expect(habitsActions.saveDraft(undefined, draft)).toBe(true);
         await flushHabitsSavesForTests();
         expect(saved).toHaveLength(1);
-        expect(saved[0].habits[0].name).toBe('Medytacja');
+        expect(saved[0].habits[0].name).toBe('Meditation');
     });
 
     it('saves status changes and keeps the latest snapshot', async () => {

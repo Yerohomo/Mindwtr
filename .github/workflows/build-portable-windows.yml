@@ -8,7 +8,7 @@ on:
         type: boolean
         default: false
   push:
-    branches: [main]
+    branches: [main, head]
     paths-ignore:
       - "**/*.md"
       - "docs/**"
@@ -17,7 +17,7 @@ on:
       - "apps/android-native/**"
       - "apps/mobile/**"
   pull_request:
-    branches: [main]
+    branches: [main, head]
 
 permissions:
   contents: write
