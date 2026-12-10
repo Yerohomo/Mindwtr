@@ -103,6 +103,7 @@ export function CalendarView() {
         openDayViewForDate,
         openQuickAddForStart,
         openTaskFromCalendar,
+        planTaskForDay,
         resolveText,
         scheduleDays,
         selectCalendarDate,
@@ -160,8 +161,16 @@ export function CalendarView() {
         const itemKind = getCalendarTaskDragItemKind(event.dataTransfer);
         event.preventDefault();
         event.stopPropagation();
+        if (itemKind === 'planning') {
+            if (event.altKey) {
+                void updateTaskDateFromDrop(taskId, date, 'deadline');
+            } else {
+                void planTaskForDay(taskId, date, { reveal: true });
+            }
+            return;
+        }
         void updateTaskDateFromDrop(taskId, date, itemKind);
-    }, [updateTaskDateFromDrop]);
+    }, [planTaskForDay, updateTaskDateFromDrop]);
     const handleDropOnTimelineSlot = useCallback((event: DragEvent<HTMLElement>, date: Date) => {
         const taskId = getCalendarTaskDragTaskId(event.dataTransfer);
         if (!taskId) return;
@@ -225,6 +234,9 @@ export function CalendarView() {
             })
             .catch((error) => reportError('Failed to remove task from calendar', error));
     }, [t, updateTask]);
+    const handleUnplanTaskFromPanel = useCallback((task: Task) => {
+        handleRemoveTaskFromCalendar(task, 'scheduled');
+    }, [handleRemoveTaskFromCalendar]);
     const timelineScrollKey = viewMode === 'day' || viewMode === 'week'
         ? `${viewMode}:${timelineDays.map(dayKey).join('|')}`
         : '';
@@ -541,7 +553,7 @@ export function CalendarView() {
                     "grid gap-6",
                     isPlanningPanelCollapsed
                         ? "xl:grid-cols-[minmax(0,1fr)_3.5rem]"
-                        : "xl:grid-cols-[minmax(0,1fr)_20rem]"
+                        : "xl:grid-cols-[minmax(0,1fr)_22rem]"
                 )}
             >
                 <div className="min-w-0 space-y-6">
@@ -1104,6 +1116,7 @@ export function CalendarView() {
                     controller={controller}
                     isCollapsed={isPlanningPanelCollapsed}
                     onCollapsedChange={handlePlanningPanelCollapsedChange}
+                    onUnplanTask={handleUnplanTaskFromPanel}
                 />
         </div>
             <CalendarOpenTaskModal controller={controller} />
