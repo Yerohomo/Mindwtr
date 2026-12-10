@@ -632,6 +632,7 @@ export function useDesktopCalendarController() {
             if (target instanceof HTMLElement) {
                 const tag = target.tagName.toLowerCase();
                 if (tag === 'input' || tag === 'textarea' || tag === 'select' || target.isContentEditable) return;
+                if (target.closest('[data-calendar-planner-resize]')) return;
             }
 
             const consume = () => {
