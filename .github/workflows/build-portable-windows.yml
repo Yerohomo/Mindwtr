@@ -210,7 +210,7 @@ jobs:
       - name: Run desktop tests for fork changes
         run: |
           cd apps/desktop
-          bun run test src/features/habits src/components/views/calendar src/components/views/CalendarView.test.tsx src/test/i18n-missing-keys.test.ts src/test/toast-i18n.test.ts
+          bun run test src/features/habits src/components/views/calendar src/components/views/CalendarView src/test/i18n-missing-keys.test.ts src/test/toast-i18n.test.ts
 
   comments:
     name: Comment policy
