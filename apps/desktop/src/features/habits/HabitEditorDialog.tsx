@@ -62,8 +62,8 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
     return (
         <Dialog onClose={onClose} labelledBy={titleId} panelClassName="max-w-2xl" closeOnBackdrop={false}>
             <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                <h2 id={titleId} className="text-lg font-semibold">{habit ? tx('editor.editTitle') : tx('editor.newTitle')}</h2>
-                <button type="button" onClick={onClose} aria-label={tx('editor.cancel')} className={iconButtonClass}>
+                <h2 id={titleId} className="text-lg font-semibold">{habit ? tx('editor:editTitle') : tx('editor:newTitle')}</h2>
+                <button type="button" onClick={onClose} aria-label={tx('editor:cancel')} className={iconButtonClass}>
                     <X className="h-4 w-4" />
                 </button>
             </div>
@@ -71,17 +71,17 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
             <div className="flex-1 space-y-5 overflow-y-auto px-4 py-4">
                 <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_auto]">
                     <label className="block space-y-1">
-                        <span className="text-sm font-medium">{tx('editor.name')}</span>
+                        <span className="text-sm font-medium">{tx('editor:name')}</span>
                         <input
                             className={inputClass}
                             value={draft.name}
-                            placeholder={tx('editor.namePlaceholder')}
+                            placeholder={tx('editor:namePlaceholder')}
                             autoFocus
                             onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))}
                         />
                     </label>
                     <div className="space-y-1">
-                        <span className="text-sm font-medium">{tx('editor.color')}</span>
+                        <span className="text-sm font-medium">{tx('editor:color')}</span>
                         <div className="flex flex-wrap items-center gap-1.5 pt-1">
                             {HABIT_COLOR_KEYS.map((color) => (
                                 <button
@@ -101,12 +101,12 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                 <AreaColorPicker
                                     value={customColorSelected ? draft.color : undefined}
                                     onChange={(color) => setDraft((current) => ({ ...current, color: color ?? 'blue' }))}
-                                    title={tx('editor.customColor')}
+                                    title={tx('editor:customColor')}
                                     align="right"
-                                    noneLabel={tx('editor.colorDefault')}
-                                    customLabel={tx('editor.customColor')}
-                                    applyLabel={tx('editor.colorApply')}
-                                    cancelLabel={tx('editor.cancel')}
+                                    noneLabel={tx('editor:colorDefault')}
+                                    customLabel={tx('editor:customColor')}
+                                    applyLabel={tx('editor:colorApply')}
+                                    cancelLabel={tx('editor:cancel')}
                                 />
                             </div>
                         </div>
@@ -120,13 +120,13 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                         aria-labelledby="habit-editor-building"
                     />
                     <div>
-                        <p id="habit-editor-building" className="text-sm font-medium">{tx('editor.building')}</p>
-                        <p className="text-xs text-muted-foreground">{tx('editor.buildingHint')}</p>
+                        <p id="habit-editor-building" className="text-sm font-medium">{tx('editor:building')}</p>
+                        <p className="text-xs text-muted-foreground">{tx('editor:buildingHint')}</p>
                     </div>
                 </div>
 
                 <label className="block space-y-1">
-                    <span className="text-sm font-medium">{tx('editor.validFrom')}</span>
+                    <span className="text-sm font-medium">{tx('editor:validFrom')}</span>
                     <input
                         type="date"
                         className={cn(inputClass, 'w-auto')}
@@ -134,14 +134,14 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                         onChange={(event) => setDraft((current) => ({ ...current, validFrom: event.target.value }))}
                     />
                     <span className="block text-xs text-muted-foreground">
-                        {habit ? tx('editor.validFromEdit') : tx('editor.validFromNew')}
+                        {habit ? tx('editor:validFromEdit') : tx('editor:validFromNew')}
                     </span>
                 </label>
 
                 <div className="space-y-2">
                     <div>
-                        <h3 className="text-sm font-medium">{tx('editor.sessions')}</h3>
-                        <p className="text-xs text-muted-foreground">{tx('editor.sessionsHint')} {tx('editor.variantsHint')}</p>
+                        <h3 className="text-sm font-medium">{tx('editor:sessions')}</h3>
+                        <p className="text-xs text-muted-foreground">{tx('editor:sessionsHint')} {tx('editor:variantsHint')}</p>
                     </div>
 
                     <SortableList
@@ -154,7 +154,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                 <SortableItem
                                     key={session.id}
                                     id={session.id}
-                                    dragLabel={tx('drag.handle')}
+                                    dragLabel={tx('drag:handle')}
                                     className="space-y-3 rounded-lg border border-border bg-muted/20 p-3"
                                 >
                                     {(sessionHandle) => (
@@ -162,16 +162,16 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                             <div className="flex flex-wrap items-end gap-2">
                                                 <div className="pb-1">{sessionHandle}</div>
                                                 <label className="min-w-[10rem] flex-1 space-y-1">
-                                                    <span className="text-xs text-muted-foreground">{tx('editor.sessionLabel')}</span>
+                                                    <span className="text-xs text-muted-foreground">{tx('editor:sessionLabel')}</span>
                                                     <input
                                                         className={inputClass}
                                                         value={session.label}
-                                                        placeholder={tx('editor.sessionLabelPlaceholder')}
+                                                        placeholder={tx('editor:sessionLabelPlaceholder')}
                                                         onChange={(event) => updateSession(session.id, (current) => ({ ...current, label: event.target.value }))}
                                                     />
                                                 </label>
                                                 <label className="space-y-1">
-                                                    <span className="text-xs text-muted-foreground">{tx('editor.time')}</span>
+                                                    <span className="text-xs text-muted-foreground">{tx('editor:time')}</span>
                                                     <input
                                                         type="time"
                                                         className={cn(inputClass, 'w-auto')}
@@ -187,8 +187,8 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                     <button
                                                         type="button"
                                                         className={iconButtonClass}
-                                                        aria-label={tx('editor.removeSession')}
-                                                        title={tx('editor.removeSession')}
+                                                        aria-label={tx('editor:removeSession')}
+                                                        title={tx('editor:removeSession')}
                                                         onClick={() => setDraft((current) => ({
                                                             ...current,
                                                             sessions: current.sessions.filter((candidate) => candidate.id !== session.id),
@@ -202,7 +202,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                             {session.variants.map((variant) => (
                                                 <div key={variant.id} className="space-y-2 rounded-md border border-border/70 bg-background p-2.5">
                                                     <div className="flex flex-wrap items-center gap-1.5">
-                                                        <span className="mr-1 text-xs text-muted-foreground">{tx('editor.variant')}</span>
+                                                        <span className="mr-1 text-xs text-muted-foreground">{tx('editor:variant')}</span>
                                                         {ALL_DAYS.map((day) => {
                                                             const selected = variant.days.includes(day);
                                                             const usedElsewhere = session.variants.some((other) => other.id !== variant.id && other.days.includes(day));
@@ -233,8 +233,8 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                             <button
                                                                 type="button"
                                                                 className={cn(iconButtonClass, 'ml-auto')}
-                                                                aria-label={tx('editor.removeVariant')}
-                                                                title={tx('editor.removeVariant')}
+                                                                aria-label={tx('editor:removeVariant')}
+                                                                title={tx('editor:removeVariant')}
                                                                 onClick={() => updateSession(session.id, (current) => ({
                                                                     ...current,
                                                                     variants: current.variants.filter((candidate) => candidate.id !== variant.id),
@@ -246,7 +246,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                     </div>
 
                                                     <div className="space-y-1.5">
-                                                        <span className="text-xs text-muted-foreground">{tx('editor.items')}</span>
+                                                        <span className="text-xs text-muted-foreground">{tx('editor:items')}</span>
                                                         <SortableList
                                                             items={variant.items}
                                                             getId={(item) => item.id}
@@ -257,7 +257,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                                     <SortableItem
                                                                         key={item.id}
                                                                         id={item.id}
-                                                                        dragLabel={tx('drag.handle')}
+                                                                        dragLabel={tx('drag:handle')}
                                                                         className="flex items-center gap-1.5"
                                                                     >
                                                                         {(itemHandle) => (
@@ -266,7 +266,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                                                 <input
                                                                                     className={inputClass}
                                                                                     value={item.title}
-                                                                                    placeholder={tx('editor.itemPlaceholder')}
+                                                                                    placeholder={tx('editor:itemPlaceholder')}
                                                                                     onChange={(event) => updateVariant(session.id, variant.id, (current) => ({
                                                                                         ...current,
                                                                                         items: current.items.map((candidate) => (
@@ -277,8 +277,8 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                                                 <button
                                                                                     type="button"
                                                                                     className={iconButtonClass}
-                                                                                    aria-label={tx('editor.removeItem')}
-                                                                                    title={tx('editor.removeItem')}
+                                                                                    aria-label={tx('editor:removeItem')}
+                                                                                    title={tx('editor:removeItem')}
                                                                                     onClick={() => updateVariant(session.id, variant.id, (current) => ({
                                                                                         ...current,
                                                                                         items: current.items.filter((candidate) => candidate.id !== item.id),
@@ -301,7 +301,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                             }))}
                                                         >
                                                             <Plus className="h-3.5 w-3.5" />
-                                                            {tx('editor.addItem')}
+                                                            {tx('editor:addItem')}
                                                         </button>
                                                     </div>
                                                 </div>
@@ -322,7 +322,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                                                 })}
                                             >
                                                 <Plus className="h-3.5 w-3.5" />
-                                                {tx('editor.addVariant')}
+                                                {tx('editor:addVariant')}
                                             </button>
                                         </>
                                     )}
@@ -337,7 +337,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                         onClick={() => setDraft((current) => ({ ...current, sessions: [...current.sessions, createEmptySession()] }))}
                     >
                         <Plus className="h-3.5 w-3.5" />
-                        {tx('editor.addSession')}
+                        {tx('editor:addSession')}
                     </button>
                 </div>
             </div>
@@ -345,7 +345,7 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
             <div className="space-y-2 border-t border-border px-4 py-3">
                 {errors.length > 0 && (
                     <ul className="space-y-0.5 text-sm text-destructive" role="alert">
-                        {errors.map((error) => <li key={error}>{tx(`error.${error}`)}</li>)}
+                        {errors.map((error) => <li key={error}>{tx(`error:${error}`)}</li>)}
                     </ul>
                 )}
                 <div className="flex justify-end gap-2">
@@ -354,14 +354,14 @@ export function HabitEditorDialog({ habit, today, onClose }: { habit?: Habit; to
                         onClick={onClose}
                         className="rounded-md border border-border px-3 py-1.5 text-sm transition-colors hover:bg-muted"
                     >
-                        {tx('editor.cancel')}
+                        {tx('editor:cancel')}
                     </button>
                     <button
                         type="button"
                         onClick={handleSave}
                         className="rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground transition-opacity hover:opacity-90"
                     >
-                        {tx('editor.save')}
+                        {tx('editor:save')}
                     </button>
                 </div>
             </div>

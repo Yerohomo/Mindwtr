@@ -69,7 +69,7 @@ function describeVersion(version: HabitVersion, weekdayShort: string[], tx: Habi
         const variants = session.variants.map((variant) => {
             const days = variant.days.length === 7 ? '' : `${variant.days.map((day) => weekdayShort[day - 1]).join(', ')}: `;
             const items = variant.items.map((item) => item.title).join(', ');
-            return `${days}${items || tx('details.noItems')}`;
+            return `${days}${items || tx('details:noItems')}`;
         });
         return head ? `${head} — ${variants.join(' | ')}` : variants.join(' | ');
     });
@@ -95,7 +95,7 @@ function MonthGrid({
     const dates = monthDates(year, month);
 
     if (rows.length === 0) {
-        return <p className="py-6 text-center text-sm text-muted-foreground">{tx('view.monthEmpty')}</p>;
+        return <p className="py-6 text-center text-sm text-muted-foreground">{tx('view:monthEmpty')}</p>;
     }
 
     const gridStyle = { gridTemplateColumns: `minmax(8rem, 13rem) repeat(${dates.length}, minmax(1.15rem, 1fr))` };
@@ -134,7 +134,7 @@ function MonthGrid({
                             const selected = selection?.habitId === row.habit.id
                                 && selection.sessionId === row.sessionId
                                 && selection.date === cell.date;
-                            const label = `${formatDate(cell.date)} · ${tx(`status.${cell.kind}`)}`;
+                            const label = `${formatDate(cell.date)} · ${tx(`status:${cell.kind}`)}`;
                             const note = cell.slot?.entry?.note;
                             return (
                                 <button
@@ -164,7 +164,7 @@ function MonthGrid({
                 {LEGEND.map((kind) => (
                     <span key={kind} className="inline-flex items-center gap-1.5">
                         <span className={cn('inline-block h-3 w-3 rounded-[3px]', CELL_CLASSES[kind])} />
-                        {tx(`status.${kind}`)}
+                        {tx(`status:${kind}`)}
                     </span>
                 ))}
             </div>
@@ -188,15 +188,15 @@ function SelectionDetails({ selection, today, onClose }: { selection: Selection;
                     <p className="text-xs text-muted-foreground">{formatDate(selection.date)}</p>
                 </div>
                 {slot && !isFuture && <HabitStatusButtons slot={slot} size="md" />}
-                <button type="button" onClick={onClose} aria-label={tx('view.dismiss')} className={iconButtonClass}>
+                <button type="button" onClick={onClose} aria-label={tx('view:dismiss')} className={iconButtonClass}>
                     <X className="h-4 w-4" />
                 </button>
             </div>
-            {!slot && <p className="text-sm text-muted-foreground">{tx('details.notPlanned')}</p>}
+            {!slot && <p className="text-sm text-muted-foreground">{tx('details:notPlanned')}</p>}
             {slot && isFuture && (
                 <>
-                    <p className="text-xs text-muted-foreground">{tx('details.futureDay')}</p>
-                    <p className="text-xs text-muted-foreground">{tx('details.version', { date: formatDate(slot.version.validFrom) })}</p>
+                    <p className="text-xs text-muted-foreground">{tx('details:futureDay')}</p>
+                    <p className="text-xs text-muted-foreground">{tx('details:version', { date: formatDate(slot.version.validFrom) })}</p>
                     {slot.variant.items.length > 0 && (
                         <ul className="list-disc space-y-0.5 pl-5 text-sm">
                             {slot.variant.items.map((item) => <li key={item.id}>{item.title}</li>)}
@@ -219,8 +219,8 @@ function BacklogCard({ today }: { today: string }) {
         <section className={cn(cardClass, 'border-warning/40 bg-warning/5')}>
             <div className="mb-2 flex items-center gap-2">
                 <AlertCircle className="h-4 w-4 text-warning" aria-hidden="true" />
-                <h3 className="font-semibold">{tx('backlog.title', { count: backlog.length })}</h3>
-                <span className="text-xs text-muted-foreground">{tx('backlog.hint', { days: BACKLOG_DAYS })}</span>
+                <h3 className="font-semibold">{tx('backlog:title', { count: backlog.length })}</h3>
+                <span className="text-xs text-muted-foreground">{tx('backlog:hint', { days: BACKLOG_DAYS })}</span>
             </div>
             <ul>
                 {backlog.map((slot) => (
@@ -261,7 +261,7 @@ function HabitListItem({
         <SortableItem
             as="li"
             id={habit.id}
-            dragLabel={tx('drag.handle')}
+            dragLabel={tx('drag:handle')}
             className={cn('my-1 bg-card px-1.5 py-1.5', buildingFrameClass)}
             style={buildingFrameStyle(habit.building, frameColor)}
         >
@@ -278,24 +278,24 @@ function HabitListItem({
                                         className="shrink-0 rounded-full border px-1.5 text-[11px] font-normal"
                                         style={{ borderColor: frameColor, color: frameColor }}
                                     >
-                                        {tx('habit.building')}
+                                        {tx('habit:building')}
                                     </span>
                                 )}
                             </p>
                             {current && (
                                 <p className="text-xs text-muted-foreground">
-                                    {tx('habit.since', { date: formatDate(current.validFrom) })}
-                                    {current.sessions.length > 1 && ` · ${tx('habit.sessions', { count: current.sessions.length })}`}
+                                    {tx('habit:since', { date: formatDate(current.validFrom) })}
+                                    {current.sessions.length > 1 && ` · ${tx('habit:sessions', { count: current.sessions.length })}`}
                                 </p>
                             )}
                         </div>
-                        <button type="button" className={iconButtonClass} aria-expanded={showHistory} aria-label={tx('habit.history')} title={tx('habit.history')} onClick={() => setShowHistory((value) => !value)}>
+                        <button type="button" className={iconButtonClass} aria-expanded={showHistory} aria-label={tx('habit:history')} title={tx('habit:history')} onClick={() => setShowHistory((value) => !value)}>
                             <History className="h-4 w-4" />
                         </button>
-                        <button type="button" className={iconButtonClass} aria-label={tx('habit.edit')} title={tx('habit.edit')} onClick={() => onEdit(habit)}>
+                        <button type="button" className={iconButtonClass} aria-label={tx('habit:edit')} title={tx('habit:edit')} onClick={() => onEdit(habit)}>
                             <Pencil className="h-4 w-4" />
                         </button>
-                        <button type="button" className={iconButtonClass} aria-label={tx('habit.archive')} title={tx('habit.archive')} onClick={() => onConfirm({ kind: 'archive', habit })}>
+                        <button type="button" className={iconButtonClass} aria-label={tx('habit:archive')} title={tx('habit:archive')} onClick={() => onConfirm({ kind: 'archive', habit })}>
                             <Archive className="h-4 w-4" />
                         </button>
                     </div>
@@ -311,8 +311,8 @@ function HabitListItem({
                                             <button
                                                 type="button"
                                                 className={cn(iconButtonClass, 'h-6 w-6')}
-                                                aria-label={tx('habit.deleteVersion')}
-                                                title={tx('habit.deleteVersion')}
+                                                aria-label={tx('habit:deleteVersion')}
+                                                title={tx('habit:deleteVersion')}
                                                 onClick={() => onConfirm({ kind: 'deleteVersion', habit, version })}
                                             >
                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -357,9 +357,9 @@ export function HabitsView() {
     const ready = loadState === 'ready';
 
     const confirmTexts = pendingConfirm && {
-        archive: { title: tx('habit.archiveConfirmTitle'), description: tx('habit.archiveConfirmText'), label: tx('habit.archive'), destructive: false },
-        delete: { title: tx('habit.deleteConfirmTitle'), description: tx('habit.deleteConfirmText'), label: tx('habit.delete'), destructive: true },
-        deleteVersion: { title: tx('habit.deleteVersionConfirmTitle'), description: tx('habit.deleteVersionConfirmText'), label: tx('habit.deleteVersion'), destructive: true },
+        archive: { title: tx('habit:archiveConfirmTitle'), description: tx('habit:archiveConfirmText'), label: tx('habit:archive'), destructive: false },
+        delete: { title: tx('habit:deleteConfirmTitle'), description: tx('habit:deleteConfirmText'), label: tx('habit:delete'), destructive: true },
+        deleteVersion: { title: tx('habit:deleteVersionConfirmTitle'), description: tx('habit:deleteVersionConfirmText'), label: tx('habit:deleteVersion'), destructive: true },
     }[pendingConfirm.kind];
 
     const handleConfirm = () => {
@@ -378,7 +378,7 @@ export function HabitsView() {
     return (
         <div className="space-y-4 pb-10" data-habits-view>
             <header className="flex flex-wrap items-center gap-2">
-                <h2 className="mr-auto text-2xl font-bold">{tx('view.title')}</h2>
+                <h2 className="mr-auto text-2xl font-bold">{tx('view:title')}</h2>
                 <button
                     type="button"
                     onClick={() => setEditing({})}
@@ -386,30 +386,30 @@ export function HabitsView() {
                     className="inline-flex items-center gap-1.5 rounded-md bg-primary px-3 py-1.5 text-sm text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-50"
                 >
                     <Plus className="h-4 w-4" />
-                    {tx('view.newHabit')}
+                    {tx('view:newHabit')}
                 </button>
             </header>
 
             {loadState === 'error' && (
                 <div role="alert" className="flex flex-wrap items-center gap-2 rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                    <span className="flex-1">{tx('view.loadError')} {loadError}</span>
-                    <button type="button" className="underline" onClick={() => { void retryLoad(); }}>{tx('view.retry')}</button>
+                    <span className="flex-1">{tx('view:loadError')} {loadError}</span>
+                    <button type="button" className="underline" onClick={() => { void retryLoad(); }}>{tx('view:retry')}</button>
                 </div>
             )}
             {saveError && (
                 <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive">
-                    {tx('view.saveError', { message: saveError })}
+                    {tx('view:saveError', { message: saveError })}
                 </div>
             )}
             {loadWarning && (
                 <div role="status" className="flex items-center gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-sm">
-                    <span className="flex-1">{tx(`view.warning.${loadWarning}`)}</span>
-                    <button type="button" className="underline" onClick={dismissLoadWarning}>{tx('view.dismiss')}</button>
+                    <span className="flex-1">{tx(`view:warning:${loadWarning}`)}</span>
+                    <button type="button" className="underline" onClick={dismissLoadWarning}>{tx('view:dismiss')}</button>
                 </div>
             )}
 
             {ready && data.habits.length === 0 && (
-                <div className={cn(cardClass, 'text-center text-sm text-muted-foreground')}>{tx('view.empty')}</div>
+                <div className={cn(cardClass, 'text-center text-sm text-muted-foreground')}>{tx('view:empty')}</div>
             )}
 
             {ready && <BacklogCard today={today} />}
@@ -417,11 +417,11 @@ export function HabitsView() {
             {ready && data.habits.length > 0 && (
                 <section className={cardClass}>
                     <div className="mb-3 flex items-center gap-2">
-                        <button type="button" className={iconButtonClass} aria-label={tx('view.prevMonth')} title={tx('view.prevMonth')} onClick={() => goToMonth(-1)}>
+                        <button type="button" className={iconButtonClass} aria-label={tx('view:prevMonth')} title={tx('view:prevMonth')} onClick={() => goToMonth(-1)}>
                             <ChevronLeft className="h-4 w-4" />
                         </button>
                         <h3 className="min-w-[10rem] text-center font-semibold capitalize">{formatMonth(month.year, month.month)}</h3>
-                        <button type="button" className={iconButtonClass} aria-label={tx('view.nextMonth')} title={tx('view.nextMonth')} onClick={() => goToMonth(1)}>
+                        <button type="button" className={iconButtonClass} aria-label={tx('view:nextMonth')} title={tx('view:nextMonth')} onClick={() => goToMonth(1)}>
                             <ChevronRight className="h-4 w-4" />
                         </button>
                         <button
@@ -432,7 +432,7 @@ export function HabitsView() {
                                 setSelection(null);
                             }}
                         >
-                            {tx('view.today')}
+                            {tx('view:today')}
                         </button>
                     </div>
                     <MonthGrid year={month.year} month={month.month} today={today} selection={selection} onSelect={setSelection} />
@@ -440,7 +440,7 @@ export function HabitsView() {
                         {selection ? (
                             <SelectionDetails selection={selection} today={today} onClose={() => setSelection(null)} />
                         ) : (
-                            <p className="text-xs text-muted-foreground">{tx('view.selectDay')}</p>
+                            <p className="text-xs text-muted-foreground">{tx('view:selectDay')}</p>
                         )}
                     </div>
                 </section>
@@ -449,17 +449,17 @@ export function HabitsView() {
             {ready && active.length > 0 && (
                 <section className={cardClass}>
                     <div className="mb-1 flex flex-wrap items-center gap-2">
-                        <h3 className="mr-auto font-semibold">{tx('view.habits')}</h3>
-                        <span className="text-xs text-muted-foreground">{tx('view.buildingFrame')}</span>
+                        <h3 className="mr-auto font-semibold">{tx('view:habits')}</h3>
+                        <span className="text-xs text-muted-foreground">{tx('view:buildingFrame')}</span>
                         <AreaColorPicker
                             value={frameColor}
                             onChange={(color) => habitsActions.setBuildingFrameColor(color ?? DEFAULT_BUILDING_FRAME_COLOR)}
-                            title={tx('view.buildingFrame')}
+                            title={tx('view:buildingFrame')}
                             align="right"
-                            noneLabel={tx('editor.colorDefault')}
-                            customLabel={tx('editor.customColor')}
-                            applyLabel={tx('editor.colorApply')}
-                            cancelLabel={tx('editor.cancel')}
+                            noneLabel={tx('editor:colorDefault')}
+                            customLabel={tx('editor:customColor')}
+                            applyLabel={tx('editor:colorApply')}
+                            cancelLabel={tx('editor:cancel')}
                         />
                     </div>
                     <SortableList
@@ -487,7 +487,7 @@ export function HabitsView() {
                 <section className={cardClass}>
                     <button type="button" className="flex w-full items-center gap-2 text-left font-semibold" aria-expanded={showArchived} onClick={() => setShowArchived((value) => !value)}>
                         {showArchived ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-                        {tx('view.archived', { count: archived.length })}
+                        {tx('view:archived', { count: archived.length })}
                     </button>
                     {showArchived && (
                         <ul className="mt-2 divide-y divide-border/40">
@@ -497,9 +497,9 @@ export function HabitsView() {
                                     <span className="min-w-0 flex-1 truncate text-muted-foreground">{habit.name}</span>
                                     <button type="button" className={cn(smallButtonClass, 'py-0.5 text-xs')} onClick={() => habitsActions.restore(habit.id)}>
                                         <RotateCcw className="h-3.5 w-3.5" />
-                                        {tx('habit.restore')}
+                                        {tx('habit:restore')}
                                     </button>
-                                    <button type="button" className={iconButtonClass} aria-label={tx('habit.delete')} title={tx('habit.delete')} onClick={() => setPendingConfirm({ kind: 'delete', habit })}>
+                                    <button type="button" className={iconButtonClass} aria-label={tx('habit:delete')} title={tx('habit:delete')} onClick={() => setPendingConfirm({ kind: 'delete', habit })}>
                                         <Trash2 className="h-4 w-4" />
                                     </button>
                                 </li>
@@ -517,7 +517,7 @@ export function HabitsView() {
                 title={confirmTexts?.title ?? ''}
                 description={confirmTexts?.description}
                 confirmLabel={confirmTexts?.label ?? ''}
-                cancelLabel={tx('confirm.cancel')}
+                cancelLabel={tx('confirm:cancel')}
                 destructive={confirmTexts?.destructive}
                 onConfirm={handleConfirm}
                 onCancel={() => setPendingConfirm(null)}
